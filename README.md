@@ -742,11 +742,34 @@ range:
 becomes buildable.** Two unrelated limits — one anatomical, one magnetostatic —
 land on top of each other, which is the whole reason the scene is worth keeping.
 
-So a magnet under the finger is not useless — at a reachable distance it puts
-7–9 mT over a very broad footprint, which combs slowly and softly into a diffuse
-glow. That is a real thing to do. It is simply not a cat eye, and it is not what
-this scene renders, which is why the wand here sits closer than you could hold
-it.
+**Read that narrowly: it is the FAN that expires, not the line.** Two poles
+always have an N-to-S transition between them, at any distance, so the seam is
+always there and the tilt always peaks on it. What distance costs is contrast
+and brightness, not existence:
+
+| wand position | tilt swing across the nail | mean \|B\| | order |
+|---|---|---|---|
+| 7 mm above | 62° | 224 mT | 0.97 |
+| 12 mm below | 50° | 82 mT | 0.72 |
+| 16 mm below | 35° | 34 mT | 0.33 |
+| 21 mm below | 24° | 14 mT | 0.03 |
+| 34 mm below | 7° | 2 mT | 0.00 |
+
+The peak sits on the seam in every row. So a cat eye from below **works** — it
+is broader and dimmer, and it loses the sheen-sweep reversal past 20 mm, but it
+is not gone. This was got wrong here twice, in two different ways, and both are
+worth naming because they are easy mistakes to repeat:
+
+* **Judging it by pile parallelism.** That readout is a whole-nail average, and
+  a broad line averages low, so it reports "velvet" for something whose profile
+  plainly has a peak. For "is there a line?" the instrument is the tilt profile
+  across the nail, not an aggregate.
+* **Quoting the order column as if it settled the question.** `orderThreshold`
+  and `orderSat` are estimates that have never been calibrated against a real
+  polish (see the assumptions), so "order 0.03" means *this model expects little
+  alignment here*, not *nothing happens*. Reported from a real hand: the line at
+  that depth is visible and merely worse. When the model and the nail disagree
+  about a constant nobody measured, the nail wins.
 
 Two corollaries, both measured:
 
@@ -755,10 +778,12 @@ Two corollaries, both measured:
   is identical at `Br = 1.3` and `Br = 20` — −0.326 in both cases. Strength buys
   order (0.000 → 0.849) and never buys the fan back. Only geometry moves it.
 * **Tighter poles do restore convexity from below — and destroy the reach.** A
-  3 mm pole pitch at the pad reads convex again, at **1.5 mT**, which combs
-  nothing. Reach falls as `exp(-2 pi z / lambda)`, so from below you can have the
-  convex fan or you can have enough field. The pole spacing sets both, in
-  opposite directions.
+  3 mm pole pitch at the pad reads convex again, at **1.5 mT**. Reach falls as
+  `exp(-2 pi z / lambda)`, so from below you can have the convex fan or you can
+  have enough field. The pole spacing sets both, in opposite directions — which
+  is also why the *large* rectangular end of a wand is the one that works from
+  underneath: at 21 mm down, a 7 mm pole pitch gives 14 mT and a 20 mm pitch
+  gives 59 mT.
 
 ---
 
