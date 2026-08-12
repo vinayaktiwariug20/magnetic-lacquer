@@ -298,3 +298,103 @@ describe('determinism', () => {
     for (let i = 0; i < fresh.length; i++) expect(fl.dirs[i]).toBe(fresh[i]);
   });
 });
+
+describe('chaining', () => {
+  // Chaining exists to break an assumption the rest of the module rests on:
+  // that one viscosity can describe both how runny the polish is and how long
+  // the pattern stays workable. These tests pin the mechanism, not a look.
+  const strong = (grid) => uniformField(grid, [0.2, 0, 0]);
+
+  it('is off by default, and off changes nothing', () => {
+    expect(DEFAULT_POLISH.chaining).toBe(false);
+    const grid = gridFor(createNail());
+    const run = (polish) => {
+      const fl = createFlakes(grid, { perTexel: 12, seed: 7 });
+      const f = strong(grid);
+      for (let i = 0; i < 20; i++) stepFlakes(fl, grid, f.B, f.bmag, polish, 0.05);
+      return fl;
+    };
+    const a = run({});
+    const b = run({ chaining: false, chainRate: 5, chainStiffness: 1e4 });
+    for (let i = 0; i < a.director.length; i++) {
+      expect(b.director[i]).toBe(a.director[i]);
+    }
+    // and the chain fraction never leaves zero when it is off
+    expect(Math.max(...a.chain)).toBe(0);
+    expect(Math.max(...b.chain)).toBe(0);
+  });
+
+  it('chains build only where there is BOTH field and local order', () => {
+    const grid = gridFor(createNail());
+    const polish = { chaining: true, chainRate: 5, chainStiffness: 1 };
+
+    // No field: nothing to chain along, so nothing forms however long we wait.
+    const dark = createFlakes(grid, { perTexel: 12, seed: 7 });
+    const none = uniformField(grid, [0, 0, 0]);
+    for (let i = 0; i < 40; i++) stepFlakes(dark, grid, none.B, none.bmag, polish, 0.25);
+    expect(Math.max(...dark.chain)).toBe(0);
+
+    // Field: order climbs first, and chains follow it up.
+    const lit = createFlakes(grid, { perTexel: 12, seed: 7 });
+    const f = strong(grid);
+    stepFlakes(lit, grid, f.B, f.bmag, polish, 0.05);
+    const early = Math.max(...lit.chain);
+    for (let i = 0; i < 40; i++) stepFlakes(lit, grid, f.B, f.bmag, polish, 0.25);
+    const late = Math.max(...lit.chain);
+    expect(late).toBeGreaterThan(early);
+    expect(late).toBeGreaterThan(0.5);
+    expect(late).toBeLessThanOrEqual(1);
+  });
+
+  it('a chained texel resists being re-combed', () => {
+    // Comb one way until chains have formed, then present a perpendicular
+    // field for a fixed time and see how far the director actually turns.
+    const grid = gridFor(createNail());
+    const along = uniformField(grid, [0.2, 0, 0]);
+    // 70 degrees, not 90. Torque goes as sin(theta)cos(theta), so exactly
+    // perpendicular is an equilibrium - unstable, but an exact one, and a
+    // perfectly combed pile placed on it does not move at all. Real ensembles
+    // are never exactly there; a test must not be either.
+    const across = uniformField(grid, [0.2 * Math.cos(1.221), 0.2 * Math.sin(1.221), 0]);
+
+    const swing = (polish) => {
+      const fl = createFlakes(grid, { perTexel: 12, seed: 7 });
+      for (let i = 0; i < 40; i++) stepFlakes(fl, grid, along.B, along.bmag, polish, 0.25);
+      const before = [fl.director[0], fl.director[1], fl.director[2]];
+      for (let i = 0; i < 4; i++) stepFlakes(fl, grid, across.B, across.bmag, polish, 0.05);
+      const after = [fl.director[0], fl.director[1], fl.director[2]];
+      const d = Math.abs(before[0] * after[0] + before[1] * after[1] + before[2] * after[2]);
+      return (Math.acos(Math.min(1, d)) * 180) / Math.PI;
+    };
+
+    const free = swing({});
+    const chained = swing({ chaining: true, chainRate: 5, chainStiffness: 1e4 });
+    expect(free).toBeGreaterThan(60);      // unchained: follows the new field
+    expect(chained).toBeLessThan(5);       // chained: barely moves
+  });
+
+  it('decouples the pattern locking from the polish staying liquid', () => {
+    // The whole point. Same viscosity, still far from set, but the pile has
+    // stopped responding because the pigment has linked up.
+    const grid = gridFor(createNail());
+    const polish = { chaining: true, chainRate: 5, chainStiffness: 1e4 };
+    const fl = createFlakes(grid, { perTexel: 12, seed: 7 });
+    const f = strong(grid);
+    for (let i = 0; i < 40; i++) stepFlakes(fl, grid, f.B, f.bmag, polish, 0.25);
+    expect(fl.frozen).toBe(false);                       // coat is still liquid
+    expect(fl.eta).toBeLessThan(DEFAULT_POLISH.setViscosity);
+    expect(Math.min(...fl.chain)).toBeGreaterThan(0.9);  // but the pigment is locked
+  });
+
+  it('resetting clears the chains', () => {
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 10, seed: 3 });
+    const f = strong(grid);
+    for (let i = 0; i < 20; i++) {
+      stepFlakes(fl, grid, f.B, f.bmag, { chaining: true, chainRate: 5 }, 0.25);
+    }
+    expect(Math.max(...fl.chain)).toBeGreaterThan(0);
+    resetFlakes(fl, grid);
+    expect(Math.max(...fl.chain)).toBe(0);
+  });
+});

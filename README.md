@@ -25,7 +25,7 @@ that depend on *moving* the tool, and to say when they will and will not work.
 
 ```
 npm install
-npm test      # 245 tests: field solver, finish model, dynamics, validation
+npm test      # 250 tests: field solver, finish model, dynamics, validation
 npm run dev   # http://localhost:5173
 ```
 
@@ -129,7 +129,7 @@ sets the interactive resolution ceiling.
 
 ## Validation
 
-`npm test` — 245 tests. Everything below runs headlessly, and the solver was
+`npm test` — 250 tests. Everything below runs headlessly, and the solver was
 finished and green before any UI existed.
 
 ### The gate: analytic vs quadrature (`tests/rect.test.js`)
@@ -558,6 +558,87 @@ techniques work. So both glass-bead techniques now take their tool away when the
 take ends, and it is asserted in the tests: leaving it costs more than 0.2 of
 order, lifting it costs less than 0.001.
 
+### Chaining: one viscosity is doing two jobs
+
+`eta(t)` decides both how runny the polish is and how fast a flake turns. A real
+bottle can separate those. The case that prompted this: a lacquer that brushes
+thin but whose magnetic pattern locks almost on contact — reported as *"the
+polish isn't really thick, but the magnetic part wants to set quick"*. **No
+`(eta0, dryTime)` pair can express that**, because both knobs move the two
+together. That is a structural gap, not a tuning problem.
+
+The mechanism this module leaves out is in the assumptions list: real pigment
+links into chains along the field. `polish.chaining` (**off by default**) adds a
+per-texel chain fraction with two properties:
+
+* **Formation is autocatalytic** — the rate goes as `tanh(B/Bsat)^2 * S`, so it
+  needs both field and neighbours that already agree. Texels that get going run
+  away; texels that do not, never start.
+* **A formed chain resists re-combing** — rotational drag is multiplied by
+  `1 + chainStiffness * phi`, so the pattern locks while the coat is still
+  liquid. Asserted directly: after chaining, `frozen` is false and `eta` is far
+  below `setViscosity`, yet a perpendicular field swings the director by under
+  5° where an unchained pile swings past 60°.
+
+**What it does not do, stated plainly: it does not reproduce the compact dot
+that motivated it.** Playing the 90°-switching technique with a 60 mm plate, the
+independent-flake model prints a full-length bar; chaining at
+`chainStiffness = 1e4` lets the *first* pass survive the second, which turns the
+bar into a **cross**. Both arms, not a dot. Chaining is therefore a real and
+testable mechanism that changes the right things for the right reasons and still
+does not close the gap against the one photograph available.
+
+**Where this mechanism comes from, and why that is a problem.** Chaining is
+borrowed from magnetorheological-fluid and ferrofluid work, where magnetic
+particles are suspended in a passive carrier and *do* link into chains. Effect
+pigment is not that. It is engineered for this job: the platelets are surface
+treated with wetting agents and corrosion inhibitors specifically to disperse
+them, and the industrial patents covering exactly this operation describe the
+particles as individually *"freely movable, rotatable and/or orientable upon
+exposure to the magnetic field"*, fixed at the end by the binder curing — not by
+anything the particles do to each other. Chaining is not mentioned in that
+literature at all. So the mechanism implemented here is plausible physics
+imported from an adjacent field, and the applied literature for this pigment
+quietly argues against it.
+
+**The mechanism that literature does describe is one this module cannot
+express.** Those patents separate two operations:
+
+* **mono-axial** orientation, under an essentially *static* field: only the
+  platelet's main axis is constrained, so neighbours end up with main axes
+  parallel;
+* **bi-axial** orientation, which requires a *strongly time-dependent* field —
+  a field whose direction changes forces the platelets to "rapidly oscillate
+  until both main axes, X and Y, become substantially parallel to the substrate
+  surface", planarising them into a sheet.
+
+That second one is a real technique for making a flat, strongly mirroring patch,
+and **it is what the 90°-switching hand method is**: alternating perpendicular
+holds is a time-dependent field. It is also invisible here, because this module
+models flakes as nematic **rods** — see the assumptions — and a rod has no
+second axis to constrain. Mono-axial and bi-axial are the same state to a rod,
+which is exactly why switching prints only the last direction's comb.
+
+That makes rod-versus-platelet, not chaining, the leading explanation for the
+compact bright mark this section failed to reproduce: it appears where the field
+was strong enough to drive bi-axial orientation, which is a threshold on `|B|`,
+and the region above 85% of peak `|B|` on a nail-sized plate is a compact
+3 × 4 mm patch. Fixing it properly means giving each flake a full orientation
+frame rather than a director, and losing the closed-form solution that makes the
+integrator unconditionally stable. That trade has not been made.
+
+Two calibration notes fell out of building it:
+
+* **Stiffness has to be enormous to matter at all.** In fresh polish the
+  response time is ~0.2 ms, so a 120× stiffening still leaves 24 ms — nothing,
+  against a 4 s hold. Locking needs `1e4`, which is at the top of what a chain
+  of ~20 flakes can justify (drag goes as `L^3`, moment only as `L`).
+* **The model has an exact equilibrium at 90°.** Torque goes as
+  `sin(theta) cos(theta)`, so a perfectly combed pile meeting an exactly
+  perpendicular field does not move at all. It is unstable and real ensembles
+  are never sitting on it — there is no rotational Brownian term here to knock
+  them off — but it is worth knowing before writing a test that lands on it.
+
 ---
 
 ## Techniques
@@ -888,10 +969,18 @@ saturates" is not true, and the linear answer `chi * b` would have been 480 T.
   reason. Absolute times should be read as "about right", relative ones and the
   scalings (`k ∝ B²/eta`, transport `∝ a²`) as the real content.
 * **Flakes are modelled as nematic rods, not discs.** A platelet strictly has an
-  easy *plane*, not an easy axis. The rod approximation is standard for chaining
-  effect pigments and is what makes the closed-form solution possible.
-* **No hydrodynamic interaction between flakes**, and no chaining. Real particles
-  form chains that stiffen the response; here each flake responds independently.
+  easy *plane*, not an easy axis. The rod approximation is what makes the
+  closed-form solution possible, and it is **the most consequential assumption
+  in the module** — the industrial literature for this pigment distinguishes
+  mono-axial orientation (static field, one axis constrained) from bi-axial
+  orientation (time-dependent field, the platelet planarised in two), and a rod
+  cannot tell those apart. Any technique that works by *changing the field
+  direction* is therefore under-modelled here. See the chaining section.
+* **No hydrodynamic interaction between flakes.** Each flake responds
+  independently. `polish.chaining` adds an optional cooperative term, but note
+  the provenance caveat in its section: effect pigment is surface treated to
+  disperse, and the patents covering this operation describe individually free
+  particles fixed by binder cure, with no chaining mentioned.
 * **No soft-iron pole pieces.** Solving for induced magnetisation in a high-`mu`
   body is a different solver, not an addition to this one.
 * **No persistence, no accounts**, by design.
@@ -914,7 +1003,7 @@ src/core/      physics + finish, dependency free, runs headless
   presets.js     scene presets (still lifes)
   techniques.js  scenes with motion and a clock
 src/ui/        three.js renderer, shader, GUI
-tests/         245 tests
+tests/         250 tests
 ```
 
 ---
@@ -928,3 +1017,13 @@ a diffused all-over velvet — follow how nail technicians describe them:
 * [Cat eye & velvet nails: what's the difference & how are they created? — Scratch](https://www.scratchmagazine.co.uk/feature/technique/cat-eye-velvet-nails-what-how/)
 * [Magnet placement for cat eye nails — Erica's ATA](https://ericasata.com/blogs/news/cat-eye-nails-guide-how-magnet-placement-changes-the-final-look)
 * [Velvet vs. cat eye nails — sNails](https://www.snailsnails.com/blogs/trendy-tips/velvet-vs-cat-eye-nails)
+
+The pigment physics — platelet-shaped magnetic particles held in a liquid
+binder, oriented by an applied field and then fixed by curing, and the
+mono-axial / bi-axial distinction that the rod approximation above cannot
+represent — follows the patent literature covering exactly that operation:
+
+* [Apparatuses and processes for producing optical effect layers comprising oriented non-spherical magnetic or magnetizable pigment particles — US10737526](https://patents.google.com/patent/US10737526B2/en)
+* [Apparatuses and processes … — US10981401](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/10981401)
+* [Assemblies and processes for producing optical effect layers comprising oriented non-spherical oblate magnetic or magnetizable pigment particles — US11065906](https://patents.justia.com/patent/11065906)
+* [Cosmetic pigment coating and method of application in nail polish — US5470562](https://patents.google.com/patent/US5470562A/en)

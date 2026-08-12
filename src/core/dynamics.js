@@ -129,6 +129,36 @@ export const DEFAULT_POLISH = {
   // does.
   transport: false,
   mobility: 1,
+
+  // --- CHAINING -----------------------------------------------------------
+  //
+  // Everything above treats each flake as an independent rod in a Newtonian
+  // bath, so one viscosity does two jobs at once: it says how runny the polish
+  // is AND how long the pattern stays workable. Those are not the same thing in
+  // a real bottle. The observation that prompted this - a lacquer that brushes
+  // thin but whose magnetic pattern locks almost on contact - cannot be
+  // expressed by any (eta0, dryTime) pair, because both knobs move the two
+  // together.
+  //
+  // Real magnetic pigment does not turn as isolated particles. Induced dipoles
+  // attract head to tail, so flakes that already roughly agree link into
+  // chains along the field. Two consequences, both absent above:
+  //
+  //   FORMATION IS AUTOCATALYTIC. A chain needs neighbours that already point
+  //   the same way, so the rate goes with the local order S as well as with the
+  //   field. Texels that get going run away; texels that do not, never start.
+  //   That turns a graded response into a THRESHOLD one, and a threshold in
+  //   |B| is a threshold in space - a sharp-edged mark instead of a soft one.
+  //
+  //   A FORMED CHAIN RESISTS RE-COMBING. Re-orienting a chain means dragging a
+  //   rod many flakes long, or breaking it. So the pattern locks while the
+  //   lacquer is still liquid, which is exactly the decoupling above.
+  //
+  // Off by default: it is a model of a mechanism, not a measured law, and every
+  // number in the README was taken without it.
+  chaining: false,
+  chainRate: 0.6,      // 1/s, at saturating field and full local order
+  chainStiffness: 40,  // rotational drag multiplier of a fully chained texel
 };
 
 /** Viscosity in Pa.s at elapsed time t (seconds). */
@@ -294,6 +324,9 @@ export function createFlakes(grid, opts = {}) {
     director: new Float32Array(n * 3),
     order: new Float32Array(n),
     conc: new Float32Array(n).fill(1),
+    // Fraction of each texel's pigment bound into chains, 0..1. Stays zero
+    // unless polish.chaining is on.
+    chain: new Float32Array(n),
     t: 0,
     frozen: false,
     // Diagnostics filled in by stepFlakes.
@@ -312,6 +345,7 @@ export function resetFlakes(flakes, grid) {
   flakes.gain.set(fresh.gain);
   flakes.director.fill(0);
   flakes.conc.fill(1);
+  flakes.chain.fill(0);
   flakes.t = 0;
   flakes.frozen = false;
   return flakes;
@@ -354,8 +388,24 @@ export function stepFlakes(flakes, grid, B, bmag, polish, dt) {
     const bm = bmag[i];
     const o3 = i * 3;
 
+    // Chains build where the field is strong and the neighbours already agree,
+    // then stiffen the texel against any further turning. Integrated exactly
+    // over the step, like the alignment itself, so no timestep is illegal:
+    // dphi/dt = r (1 - phi)  =>  phi <- 1 - (1 - phi) exp(-r dt).
+    let chainDrag = 1;
+    if (P.chaining) {
+      if (step > 0) {
+        // tanh rolls the driving off at saturation, matching alignRate: past
+        // Bsat a stronger magnet buys no more chaining, only more order.
+        const u = Math.tanh(bm / Math.max(1e-12, P.Bsat));
+        const r = Math.max(0, P.chainRate) * u * u * flakes.order[i];
+        flakes.chain[i] = 1 - (1 - flakes.chain[i]) * Math.exp(-r * step);
+      }
+      chainDrag = 1 + Math.max(0, P.chainStiffness) * flakes.chain[i];
+    }
+
     if (step > 0 && bm > 1e-9) {
-      const k = alignRate(P, eta, bm);
+      const k = alignRate(P, eta, bm) / chainDrag;
       if (k > 0) {
         alignSum += 1 / k;
         alignCount++;
