@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { PRESETS, PRESET_KEYS } from '../src/core/presets.js';
 import { buildNailGrid, createNail } from '../src/core/nail.js';
 import { buildFaces } from '../src/core/field.js';
+import { solveSoftIron } from '../src/core/softIron.js';
 import { computeFinish } from '../src/core/finish.js';
 import { createMagnet, MAGNET_TYPES, defaultSize } from '../src/core/magnet.js';
 import { quatFromAxisAngle } from '../src/core/vec.js';
@@ -181,5 +182,92 @@ describe('magnet editing paths', () => {
       expect(Math.min(...f.conc)).toBeGreaterThanOrEqual(0);
       expect(Math.max(...f.conc)).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('a scene that needs a particular channel asks for it', () => {
+  // Two presets are about a quantity the shaded render cannot show, and both
+  // used to open on `shaded` with a note telling you to go and switch. The
+  // heart one reads as a dim smudge that way and looks broken.
+  const CHANNELS = ['shaded', '|B|', 'tilt', 'concentration', 'order', 'chain'];
+
+  it('only ever asks for a channel that exists', () => {
+    for (const key of PRESET_KEYS) {
+      const c = PRESETS[key].unwrapChannel;
+      if (c !== undefined) {
+        expect(CHANNELS, `${key} asks for '${c}'`).toContain(c);
+      }
+    }
+  });
+
+  it('the heart opens on |B|, because shaded it is invisible', () => {
+    expect(PRESETS.heartTool.unwrapChannel).toBe('|B|');
+
+    // The wire is SOFT IRON, so its field has to be solved before it exists -
+    // pass the raw magnet list to buildFaces and you get the barrel alone and
+    // a smooth featureless bump, which is exactly what a naive check sees.
+    const { nail, magnets } = PRESETS.heartTool.build();
+    const grid = buildNailGrid({ ...nail, ...RES });
+    const src = buildFaces(magnets.filter((m) => !m.iron));
+    const body = magnets.find((m) => m.iron);
+    const sol = solveSoftIron(body, src, { cellSize: body.cellSize });
+    const finish = computeFinish(grid, src.concat(sol.faces));
+
+    // Why it must open on |B|: the barrel's broad vertical field stands the
+    // pile up over the whole nail, so the pattern lives in |B|, not the sheen.
+    expect(finish.stats.meanOrder).toBeLessThan(0.7);
+
+    const at = (x, y) => {
+      let best = Infinity;
+      let idx = 0;
+      for (let i = 0; i < grid.count; i++) {
+        const d = Math.hypot(grid.localPos[i * 3] - x, grid.localPos[i * 3 + 1] - y);
+        if (d < best) { best = d; idx = i; }
+      }
+      return finish.bmag[idx];
+    };
+    // A cleft between two lobes up near the cuticle...
+    expect(at(0, 2.6), 'cleft').toBeLessThan(at(2.6, 2.6) * 0.6);
+    // ...symmetric, as the geometry demands.
+    expect(at(-2.6, 2.6)).toBeCloseTo(at(2.6, 2.6), 4);
+  });
+
+  it('the quadrupole opens on order, and its null is a stripe not a point', () => {
+    expect(PRESETS.halbachQuadrupole.unwrapChannel).toBe('order');
+
+    const { nail, magnets } = PRESETS.halbachQuadrupole.build();
+    const { grid, finish } = run(nail, magnets);
+
+    // The null is the bore axis, and the axis runs along the finger - so the
+    // dark line runs cuticle to free edge, and |B| is flat along it.
+    const nv = grid.nv;
+    const mid = Math.floor(nv / 2);
+    const centres = [];
+    for (let iu = 0; iu < grid.nu; iu++) centres.push(finish.bmag[iu * nv + mid]);
+    // Not exactly zero all the way along: the nail curves away from the bore
+    // axis toward cuticle and free edge, so the dark line brightens at its
+    // ends. Still an order of magnitude under the sidewalls.
+    for (const b of centres) expect(b).toBeLessThan(0.015);
+    expect(Math.min(...centres)).toBeLessThan(0.002);
+
+    // Linear and isotropic outward, at the rate the note quotes.
+    const rowAt = (x) => {
+      let best = Infinity; let idx = 0;
+      const iu = Math.floor(grid.nu / 2);
+      for (let iv = 0; iv < nv; iv++) {
+        const i = iu * nv + iv;
+        const d = Math.abs(grid.localPos[i * 3] - x);
+        if (d < best) { best = d; idx = i; }
+      }
+      return { b: finish.bmag[idx], x: grid.localPos[idx * 3] };
+    };
+    for (const x of [2, 3, 4]) {
+      const r = rowAt(x);
+      expect(1000 * r.b / Math.abs(r.x), `gradient at x=${x}`).toBeGreaterThan(23);
+      expect(1000 * r.b / Math.abs(r.x), `gradient at x=${x}`).toBeLessThan(27);
+    }
+    expect(PRESETS.halbachQuadrupole.note).toContain('24.8 mT per');
+    expect(PRESETS.halbachQuadrupole.note, 'the null is a line, not a core')
+      .not.toContain('core');
   });
 });

@@ -1104,11 +1104,17 @@ for (const key of PRESET_KEYS) {
   presetSel.appendChild(o);
 }
 
-function loadScene({ nail, magnets, note, showFinger = true }) {
+function loadScene({ nail, magnets, note, showFinger = true, unwrapChannel = 'shaded' }) {
   state.nail = nail;
   state.magnets = magnets;
   presetNote.textContent = note;
   state.view.showFinger = showFinger;
+  // Some scenes are about a quantity the shaded render cannot show. The heart
+  // is the clear case: the field really is heart-shaped, but the barrel stands
+  // the pile up over the whole nail, so shaded it reads as a dim smudge and
+  // looks broken. Its note used to say "watch the |B| channel" and nothing
+  // switched to it. A scene that needs a particular channel now asks for it.
+  state.view.unwrapChannel = unwrapChannel;
 
   select(null);
   solveRes = null;
@@ -1130,7 +1136,10 @@ function loadPreset(key) {
   state.sim.startTime = 0;
   const p = PRESETS[key];
   presetSel.value = key;
-  loadScene({ ...p.build(), note: p.note, showFinger: p.finger !== false });
+  loadScene({
+    ...p.build(), note: p.note, showFinger: p.finger !== false,
+    unwrapChannel: p.unwrapChannel,
+  });
 }
 
 /**
@@ -1147,7 +1156,10 @@ function loadTechnique(key) {
   state.sim.startTime = t.startTime ?? 0;
   state.sim.t = state.sim.startTime;
   state.polish = { ...DEFAULT_POLISH, ...(t.polish ?? {}) };
-  loadScene({ ...t.build(), note: t.note, showFinger: t.finger !== false });
+  loadScene({
+    ...t.build(), note: t.note, showFinger: t.finger !== false,
+    unwrapChannel: t.unwrapChannel,
+  });
 }
 
 presetSel.addEventListener('change', () => loadPreset(presetSel.value));

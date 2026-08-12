@@ -309,8 +309,14 @@ describe('every scene is reachable on a real hand', () => {
     const { nail, magnets } = p.build();
     const worst = Math.min(...magnets.map((m) => fingerClearance(nail, m)));
     if (p.finger === false) {
-      // Declared thought experiments must SAY so where the user will see it.
-      expect(p.label.toLowerCase()).toMatch(/not reachable|thought experiment/);
+      // A scene that opts out of the clearance check must SAY so where the
+      // user will see it - and say the true thing. It is not that a magnet
+      // below the finger is impossible (it is easy, and people do it); it is
+      // that this scene holds one closer than a fingertip allows.
+      expect(p.label.toLowerCase())
+        .toMatch(/not reachable|closer than|thought experiment/);
+      expect(p.label.toLowerCase(), 'do not call a real arrangement impossible')
+        .not.toMatch(/has to be inside/);
       return;
     }
     expect(worst, `${key}: ${worst.toFixed(1)} mm into the finger`)

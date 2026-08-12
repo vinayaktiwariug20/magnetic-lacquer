@@ -45,9 +45,11 @@
 // fingerClearance(), and the check is part of the test suite.
 //
 // A preset may set `finger: false` to opt out, and exactly one does. That is
-// not a licence to ignore the geometry: it marks a scene as a THOUGHT
-// EXPERIMENT that is there to isolate a piece of physics and could not be
-// performed on a real hand. The label says so.
+// not a licence to ignore the geometry: it marks a scene that holds its tool
+// closer than a hand could, in order to isolate a piece of physics. Note the
+// distinction, because it is easy to overstate - a magnet UNDER the finger is
+// an ordinary thing to do, and people do it. What no one can do is get it
+// close, because a fingertip is 18 mm thick. The label says which it is.
 
 import { createMagnet } from './magnet.js';
 import { createNail } from './nail.js';
@@ -105,15 +107,17 @@ export const PRESETS = {
   },
 
   catEyeBelow: {
-    label: 'Cat eye from below (convex fan) — a thought experiment: '
-         + 'the wand has to be inside the finger',
+    label: 'Cat eye from below (convex fan) — the wand is held closer '
+         + 'than a fingertip allows',
     finger: false,
-    note: 'A THOUGHT EXPERIMENT, and the only scene here that is - but not for '
-        + 'the reason you might expect. Putting a magnet UNDER the finger is '
-        + 'perfectly easy: you rest your fingertip on it. What you cannot do is '
-        + 'get it CLOSE. A fingertip is 18 mm thick, so the pad puts the wand '
-        + 'about 21 mm from the plate, and the convex fan does not survive '
-        + 'that far. Measured with this tool: convex at 7.3 deg/mm at 8 mm '
+    note: 'The one scene here that puts its tool where a hand cannot reach, and '
+        + 'the reason is narrower than it sounds. A magnet UNDER the finger is '
+        + 'not the problem - you just rest your fingertip on one, and people '
+        + 'do. What you cannot do is get it CLOSE, and this scene holds it at '
+        + '8 mm to isolate the physics. A fingertip is 18 mm thick, so in '
+        + 'practice the pad puts the wand about 21 mm from the plate, and the '
+        + 'convex fan does not survive that far. Measured with this tool: '
+        + 'convex at 7.3 deg/mm at 8 mm '
         + 'down, 0.4 at 19 mm, flat at 20 mm, and CONCAVE from 21 mm - which is '
         + 'almost exactly where the arrangement becomes buildable. The effect '
         + 'expires within a millimetre or two of where the geometry allows it. '
@@ -125,6 +129,12 @@ export const PRESETS = {
         + 'a 3 mm pitch at the pad delivers 1.5 mT and combs nothing. From '
         + 'below you can have the convex fan or you can have enough field; the '
         + 'pole spacing sets both, in opposite directions. '
+        + 'So a magnet under the finger does do something - at a reachable '
+        + 'distance it delivers 7 to 9 mT over a very broad footprint, which '
+        + 'combs slowly and softly into a diffuse glow rather than a crisp '
+        + 'line. That is a real thing to do; it is simply not the effect this '
+        + 'scene renders, which is why the wand here sits closer than you '
+        + 'could hold it. '
         + 'It earns its place because it isolates one variable - which '
         + 'side of the plate the field arcs through - and shows that the sheen '
         + 'reversal follows from that alone. '
@@ -325,13 +335,19 @@ export const PRESETS = {
 
   halbachQuadrupole: {
     label: 'Halbach quadrupole: null in the middle',
-    note: 'The same cylinder wound as a quadrupole. |B| is exactly zero at the '
-        + 'centre and grows almost perfectly linearly outward (about 37 mT per '
-        + 'mm), so the flakes are UNALIGNED in the middle and progressively '
-        + 'ordered toward the edges. Watch the alignment-order channel: a dark '
-        + 'disordered core ringed by sheen, with a four-fold twist from the '
-        + 'field direction rotating around the null. Nothing else here produces '
-        + 'a genuine field null over the nail.',
+    unwrapChannel: 'order',
+    note: 'The same cylinder wound as a quadrupole. |B| is exactly zero on the '
+        + 'bore axis and grows almost perfectly linearly outward — 24.8 mT per '
+        + 'mm, and isotropically so, which is what a quadrupole must do: the '
+        + 'gradient is identical along X and along Z. So the flakes are '
+        + 'UNALIGNED at the null and progressively ordered away from it. '
+        + 'This scene opens on the alignment-order channel, because that is '
+        + 'where you can see it. '
+        + 'Note the null is a LINE, not a point — it is the bore axis, and the '
+        + 'axis runs along the finger — so what lands on the nail is a dark '
+        + 'disordered STRIPE down the middle with sheen either side, uniform '
+        + 'from cuticle to free edge. Nothing else here produces a genuine '
+        + 'field null over the nail.',
     build: () => ({
       nail: standardNail(),
       magnets: [createMagnet({
@@ -425,6 +441,11 @@ export const PRESETS = {
 
   heartTool: {
     label: 'The "heart magnet": a steel V, and the heart it draws',
+    // Shaded, this scene looks broken. The barrel puts ~55 mT of near-uniform
+    // vertical field over the whole nail, which stands the pile up and drops
+    // alignment order to about 0.5, so the heart survives only as a dim smudge.
+    // The heart is in the FIELD, not in the sheen - so the scene opens on |B|.
+    unwrapChannel: '|B|',
     note: 'The viral one, and the only scene here whose tool is not a magnet. '
         + 'The barrel is a plain cylinder; the thin V in front of it is SOFT '
         + 'IRON, with no field of its own until the cylinder induces one. Its '

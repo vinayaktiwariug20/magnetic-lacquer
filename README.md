@@ -25,7 +25,7 @@ that depend on *moving* the tool, and to say when they will and will not work.
 
 ```
 npm install
-npm test      # 250 tests: field solver, finish model, dynamics, validation
+npm test      # 253 tests: field solver, finish model, dynamics, validation
 npm run dev   # http://localhost:5173
 ```
 
@@ -129,7 +129,7 @@ sets the interactive resolution ceiling.
 
 ## Validation
 
-`npm test` — 250 tests. Everything below runs headlessly, and the solver was
+`npm test` — 253 tests. Everything below runs headlessly, and the solver was
 finished and green before any UI existed.
 
 ### The gate: analytic vs quadrature (`tests/rect.test.js`)
@@ -714,14 +714,16 @@ large face. Every preset, and every instant of every technique, is checked in th
 test suite; the GUI warns live when a dragged magnet enters the finger.
 
 Exactly one preset opts out, and it is required to say so in its own label:
-`catEyeBelow` is a declared thought experiment that isolates which side of the
-plate the field arcs through.
+`catEyeBelow` holds its wand closer than a fingertip allows, in order to isolate
+which side of the plate the field arcs through.
 
-### Why "from below" is a thought experiment, which is subtler than it looks
+### Why "from below" needs an unreachable standoff
 
-The obvious objection is a good one: putting a magnet under the finger is not
-hard, you just rest your fingertip on it. No surgery required. That is true, and
-the earlier phrasing here — "not reachable on a real hand" — was wrong.
+Putting a magnet under the finger is not hard — you rest your fingertip on it,
+and people do. Two earlier phrasings here were wrong about this: first "not
+reachable on a real hand", then calling the scene a *thought experiment*, which
+still implies the arrangement is imaginary. It is not. The tool is real and the
+gesture is real.
 
 What you cannot do is get it **close**. The finger is 9 mm in radius with its
 axis 9.6 mm below the plate, so the pad surface sits at 18.6 mm and the wand
@@ -739,6 +741,12 @@ range:
 **The convex fan expires within a millimetre or two of where the arrangement
 becomes buildable.** Two unrelated limits — one anatomical, one magnetostatic —
 land on top of each other, which is the whole reason the scene is worth keeping.
+
+So a magnet under the finger is not useless — at a reachable distance it puts
+7–9 mT over a very broad footprint, which combs slowly and softly into a diffuse
+glow. That is a real thing to do. It is simply not a cat eye, and it is not what
+this scene renders, which is why the wand here sits closer than you could hold
+it.
 
 Two corollaries, both measured:
 
@@ -1003,7 +1011,7 @@ src/core/      physics + finish, dependency free, runs headless
   presets.js     scene presets (still lifes)
   techniques.js  scenes with motion and a clock
 src/ui/        three.js renderer, shader, GUI
-tests/         250 tests
+tests/         253 tests
 ```
 
 ---
