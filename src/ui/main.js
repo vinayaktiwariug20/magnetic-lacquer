@@ -267,6 +267,11 @@ gizmo.addEventListener('dragging-changed', (e) => {
 
 gizmo.addEventListener('objectChange', () => {
   if (!selected) return;
+  // Snap the RESULT, before anything reads it back into the scene - otherwise
+  // the unsnapped orientation is what gets stored and solved.
+  if (gizmo.mode === 'rotate' && absoluteRotationSnap() && gizmo.object) {
+    snapQuaternionToGrid(gizmo.object.quaternion);
+  }
   if (selected.kind === 'magnet') {
     const m = state.magnets.find((x) => x.id === selected.id);
     readMagnetMesh(gizmo.object, m);
@@ -351,24 +356,67 @@ function select(sel) {
 // because TransformControls forwards neither - and because it lets you decide
 // mid-drag rather than before it.
 //
-//   Alt   drop this one placement without magnet-to-magnet snapping
-//   Ctrl  constrain to round numbers: 15 degrees, or 1 mm
+//   Alt         drop this one placement without magnet-to-magnet snapping
+//   Ctrl        constrain to round numbers: 15 degrees, or 1 mm
+//   Ctrl+Shift  snap the rotation STEP rather than the resulting angle
 //
-// The two are deliberately opposites: Alt turns a snap off, Ctrl turns one on.
+// Alt and Ctrl are deliberately opposites: Alt turns a snap off, Ctrl turns one
+// on.
+//
+// ABSOLUTE VS RELATIVE ROTATION. three's own `translationSnap` quantises the
+// resulting POSITION, so Ctrl-dragging a magnet lands it on whole millimetres
+// whatever it started on. Its `rotationSnap` does the opposite: it quantises the
+// drag DELTA, so a tool sitting at 7 degrees Ctrl-rotates to 22, 37, 52 - it
+// keeps whatever offset it already had and never reaches a round angle at all.
+// That asymmetry is not useful here, because the thing you almost always want
+// is the seam lying square to the nail.
+//
+// So Ctrl now snaps the resulting ORIENTATION to absolute multiples of the step
+// about the world axes, matching what translation already did. The old relative
+// behaviour is still reachable on Ctrl+Shift, for nudging something round by an
+// exact 15 degrees from wherever it happens to be.
 const ROTATION_STEP_DEG = 15;
 const TRANSLATION_STEP_MM = 1;
 
 let altHeld = false;
 let ctrlHeld = false;
+let shiftHeld = false;
+
+/** True when Ctrl-rotate should quantise the resulting angle, not the step. */
+function absoluteRotationSnap() {
+  return ctrlHeld && !shiftHeld;
+}
 
 function applyGizmoSnap() {
   gizmo.translationSnap = ctrlHeld ? TRANSLATION_STEP_MM : null;
-  gizmo.rotationSnap = ctrlHeld ? (ROTATION_STEP_DEG * Math.PI) / 180 : null;
+  // In absolute mode the drag itself stays continuous and the RESULT is snapped
+  // in the objectChange handler; letting three snap the delta as well would
+  // quantise twice and stall the drag.
+  gizmo.rotationSnap = (ctrlHeld && shiftHeld)
+    ? (ROTATION_STEP_DEG * Math.PI) / 180
+    : null;
+}
+
+/**
+ * Round an orientation onto the 15-degree grid about the world axes. The gizmo
+ * is in world space and turns one axis at a time, so rounding the world XYZ
+ * Euler angles is exactly "land on the grid" and cannot introduce a rotation
+ * about an axis the drag was not using.
+ */
+const snapEuler = new THREE.Euler();
+function snapQuaternionToGrid(q) {
+  const step = (ROTATION_STEP_DEG * Math.PI) / 180;
+  snapEuler.setFromQuaternion(q, 'XYZ');
+  snapEuler.x = Math.round(snapEuler.x / step) * step;
+  snapEuler.y = Math.round(snapEuler.y / step) * step;
+  snapEuler.z = Math.round(snapEuler.z / step) * step;
+  q.setFromEuler(snapEuler);
 }
 
 function readModifiers(e) {
   altHeld = e.altKey;
   ctrlHeld = e.ctrlKey || e.metaKey;
+  shiftHeld = e.shiftKey;
   applyGizmoSnap();
 }
 
@@ -377,7 +425,7 @@ addEventListener('keyup', readModifiers, true);
 // Alt-Tab away and back and the keyup never arrives, leaving a modifier stuck
 // on for good. Any loss of focus clears both.
 addEventListener('blur', () => {
-  altHeld = false; ctrlHeld = false; applyGizmoSnap();
+  altHeld = false; ctrlHeld = false; shiftHeld = false; applyGizmoSnap();
 });
 
 addEventListener('keydown', (e) => {

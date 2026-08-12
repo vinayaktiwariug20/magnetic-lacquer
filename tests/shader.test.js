@@ -227,7 +227,7 @@ describe('the shell and the script agree on the DOM', () => {
     const REPORTED_AS = {
       W: ["'w'", "'W'"], E: ["'e'", "'E'"], H: ["'h'", "'H'"],
       Del: ["'Delete'"], Esc: ["'Escape'"],
-      Ctrl: ['ctrlKey'], Alt: ['altKey'],
+      Ctrl: ['ctrlKey'], Alt: ['altKey'], Shift: ['shiftKey'],
     };
     const hint = htmlSrc.split('id="hint"')[1].split('</div>')[0];
     const keys = [...hint.matchAll(/<kbd>([^<]+)<\/kbd>/g)].map((m) => m[1].trim());

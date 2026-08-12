@@ -703,6 +703,13 @@ magnets.
 
 * Orbit camera, translate/rotate gizmos on magnets and on the nail
   (<kbd>W</kbd> / <kbd>E</kbd>, <kbd>Esc</kbd> to deselect).
+* <kbd>Ctrl</kbd> snaps **onto** round numbers — whole millimetres, and 15° about
+  the world axes. Rotation is absolute, matching what translation always did:
+  three's own `rotationSnap` quantises the drag *delta*, so a tool sitting at 7°
+  would step to 22° and 37° and never reach a round angle at all, which is the
+  wrong default when what you want is the seam square to the nail.
+  <kbd>Ctrl</kbd>+<kbd>Shift</kbd> keeps the relative behaviour, for turning
+  something already square by an exact 15°.
 * Add / duplicate / delete magnets; per-magnet shape, size, `Br`, and flip N-S.
 * **Snap helper** (toggleable): drag a magnet near another's pole face and it
   snaps flush, auto-oriented to the polarity that actually attracts. The
