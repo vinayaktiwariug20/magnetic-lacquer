@@ -161,6 +161,70 @@ export const DEFAULT_POLISH = {
   chainStiffness: 40,  // rotational drag multiplier of a fully chained texel
 };
 
+/**
+ * Named polishes.
+ *
+ * PROVENANCE, because it matters for how much weight these carry. `stock` is
+ * the module's own estimate and every number in the README was taken with it.
+ * `gel` is a definition rather than a measurement - gel does not dry, so there
+ * is nothing to fit. `fastLacquer` is the only one calibrated against a real
+ * bottle, and it was fitted to a USER'S DESCRIPTION of how the coat feels, not
+ * to instrument data: quick for the first five seconds, noticeably slower by
+ * ten or fifteen, barely moving by thirty, dead by sixty. Treat it as a shape
+ * that reproduces a remembered feel, not as a measurement.
+ *
+ * The fit is worth recording for one reason beyond the numbers. That described
+ * behaviour - a coat that stiffens GRADUALLY while still visibly wet - cannot
+ * be produced by any (eta0, dryTime) pair. Measured over the parameter sweep,
+ * a non-chaining lacquer re-combs 100% at 5 s, 101% at 12 s, 103% at 30 s and
+ * then 0%: a cliff, not a slope. Only chaining gives the graded middle, which
+ * is exactly what the CHAINING section above predicted and is the first
+ * outside evidence for it.
+ */
+export const POLISH_PRESETS = {
+  stock: {
+    label: 'Generic lacquer (the model\'s own estimate)',
+    note: 'The defaults every README number was taken with. A long, forgiving '
+        + 'window: still fully re-combable at a minute, set around four. If a '
+        + 'real bottle behaved like this you could reposition the tool all day.',
+    values: {},
+  },
+  fastLacquer: {
+    label: 'Fast lacquer, chains early (fitted to a real bottle)',
+    note: 'Calibrated to a described feel rather than to instruments: full '
+        + 'response for about five seconds, roughly half by twelve, gone by '
+        + 'thirty, set near seventy-five. The chaining is load-bearing - '
+        + 'without it the same window is a cliff instead of a slope, and the '
+        + '"it fights back more and more" stage does not exist at all.',
+    values: {
+      kind: 'regular',
+      eta0: 0.35,
+      dryTime: 8,
+      setViscosity: 4000,
+      chaining: true,
+      chainRate: 0.04,
+      chainStiffness: 45,
+    },
+  },
+  slowLacquer: {
+    label: 'Slow, thick lacquer (forgiving)',
+    note: 'The opposite end: heavily bodied and slow to flash off, so the '
+        + 'working window is minutes rather than seconds. This is the one to '
+        + 'pick when a multi-step technique has to be practised.',
+    values: { kind: 'regular', eta0: 1.2, dryTime: 40, setViscosity: 6000 },
+  },
+  gel: {
+    label: 'Gel (no clock until the lamp)',
+    note: 'Gel does not dry, so viscosity sits where it started until it cures. '
+        + 'The window is however long you want, which cuts both ways: nothing '
+        + 'punishes you for being slow, and nothing that depends on the pile '
+        + 'LAGGING the tool will work at all.',
+    values: { kind: 'gel', eta0: 0.6 },
+  },
+};
+
+export const POLISH_PRESET_KEYS = Object.keys(POLISH_PRESETS);
+
 /** Viscosity in Pa.s at elapsed time t (seconds). */
 export function viscosityAt(polish, t) {
   const P = { ...DEFAULT_POLISH, ...polish };

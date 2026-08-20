@@ -85,6 +85,47 @@ const roundEnd = (opts = {}) => createMagnet({
 /** Lifted clear of the nail - used for moving between corners. */
 const LIFTED = { offset: [0, 0, 40], hold: 0.25 };
 
+/**
+ * Two big bars either side of the fingertip with their poles ALIGNED, so the
+ * gap carries a near-uniform field across the nail. This is the velvet step of
+ * the halo technique: one nap, pointing left-right.
+ */
+const velvetClamp = (opts = {}) => [
+  createMagnet({
+    type: 'box', name: 'velvet clamp, left', size: { sx: 20, sy: 20, sz: 10 },
+    position: [-17, 0, 0], quaternion: quatFromAxisAngle([0, 1, 0], Math.PI / 2),
+    ...opts,
+  }),
+  createMagnet({
+    type: 'box', name: 'velvet clamp, right', size: { sx: 20, sy: 20, sz: 10 },
+    position: [17, 0, 0], quaternion: quatFromAxisAngle([0, 1, 0], Math.PI / 2),
+    ...opts,
+  }),
+];
+
+/**
+ * Two bars laid tip-to-base with LIKE POLES FACING, so the fields oppose and
+ * there is an exact null on the axis between them. Local +Z is the
+ * magnetisation, so a quarter turn about X aims it along -/+Y: both inward.
+ *
+ * Authored 4 mm off the plate, and that standoff is the whole instrument - the
+ * pair is symmetric, so the null sits at the bars' own height and the ring
+ * radius follows it. Both bars carry the same motion, because separating them
+ * would drag the null along the nail instead of lifting it clear.
+ */
+const haloPair = (opts = {}) => [
+  createMagnet({
+    type: 'box', name: 'halo bar, past the tip', size: { sx: 16, sy: 8, sz: 16 },
+    position: [0, 12, 4], quaternion: quatFromAxisAngle([1, 0, 0], Math.PI / 2),
+    ...opts,
+  }),
+  createMagnet({
+    type: 'box', name: 'halo bar, over the base', size: { sx: 16, sy: 8, sz: 16 },
+    position: [0, -12, 4], quaternion: quatFromAxisAngle([1, 0, 0], -Math.PI / 2),
+    ...opts,
+  }),
+];
+
 export const TECHNIQUES = {
   settle: {
     label: 'Control: hold it still and watch it set',
@@ -233,6 +274,80 @@ export const TECHNIQUES = {
           ],
         },
       })],
+    }),
+  },
+
+  halo: {
+    label: 'Halo: a null lifted off the plate makes a ring',
+    duration: 18,
+    startTime: 150,
+    polish: { kind: 'regular' },
+    unwrapChannel: 'tilt',
+    note: 'A RING rather than a line, and the only pattern here that closes on '
+        + 'itself. A velvet is laid first, one uniform left-right nap, and then '
+        + 'two bars are brought up tip-to-base with LIKE POLES FACING so their '
+        + 'fields oppose. Between them is a NULL - not a weak spot, an exact '
+        + 'zero, which no single magnet ever has. '
+        + 'Near a null the field is a quadrupole, and being divergence-free '
+        + 'fixes its shape: the axial gradient is twice the transverse one and '
+        + 'opposite in sign. What that buys is a field which is normal to the '
+        + 'plate under the null and tips over as you move away from it in any '
+        + 'direction, so tilt grows with distance from the axis and its level '
+        + 'sets are closed curves. Standing dark core, rim lying flat and '
+        + 'mirroring, and a circle in between. The halo IS the tilt level set, '
+        + 'which is why it also breathes with viewing angle once it has set: a '
+        + 'different specular angle picks a different contour. '
+        + 'THE CONTROL IS THE STANDOFF, not the separation and not the '
+        + 'strength. The bars ride from 4 mm off the plate to 9 mm over the '
+        + 'take, and because the pair is symmetric the null rides with them. '
+        + 'The ring opens with it: swept from 1 mm to 12 mm of standoff the rim '
+        + 'goes from 2.4 mm to 5.6 mm and then saturates, while mean order only '
+        + 'falls 0.98 -> 0.78. So lifting grows the halo almost for free, which '
+        + 'is the opposite of the single-magnet case where height is paid for in '
+        + 'field strength cubed. Press down and it shrinks. That is the whole of '
+        + 'bigger-and-smaller. '
+        + 'The ring is 1.2 times longer along the nail than across it. Two '
+        + 'effects nearly cancel to get that close to round: the quadrupole is '
+        + 'stretched 2:1 ACROSS the nail by the factor above, and the nail\'s '
+        + 'own arch - transverse curvature five times the longitudinal - '
+        + 'stretches the pattern back ALONG it, because tilt is read against the '
+        + 'local normal. Neither is round on its own. Turning the same pair to '
+        + 'point through the plate instead gives 1.5, so the arrangement people '
+        + 'describe is the rounder one, and not by accident. '
+        + 'DO NOT LET THE NULL TOUCH THE PLATE. Coming down, the ring does not '
+        + 'just shrink, it flattens: 1.20 at 6 mm of standoff, 0.94 at 3 mm - '
+        + 'the roundest it ever gets - and 0.37 at 1 mm, by which point it is a '
+        + 'slot nearly three times wider across the nail than it is long. At 0 '
+        + 'it degenerates completely, the whole plate lying flat around a single '
+        + 'dark point: that is the cusp preset, and it is not a halo. The '
+        + 'roundest setting is also just inside the finger, so the bottom of the '
+        + 'usable window is set by a hand rather than by physics. '
+        + 'THE VELVET IS ERASED, and this is the honest part. It is laid here '
+        + 'because that is how the technique is described, and the uniform nap '
+        + 'is worth seeing - but the pair that follows re-combs every texel at '
+        + 'every workable point on the drying curve. Its field is over a hundred '
+        + 'millitesla where the order threshold is twelve. Weaken it until some '
+        + 'velvet survives and the whole nail survives instead; there is no '
+        + 'setting that keeps a disc and combs the rest. So unlike the S-curve '
+        + 'or the bead, this technique does not use the drying window at all. '
+        + 'Drag the start time anywhere below the set point and the result is '
+        + 'identical. The halo is geometry, not timing.',
+    build: () => ({
+      nail: standardNail(),
+      magnets: [
+        ...velvetClamp({ active: [0, 3] }),
+        ...haloPair({
+          active: [3, Infinity],
+          motion: {
+            kind: 'waypoints',
+            travel: 7,
+            stops: [
+              { offset: [0, 0, 0], hold: 2 },
+              { offset: [0, 0, 5], hold: 4 },
+            ],
+          },
+        }),
+      ],
     }),
   },
 

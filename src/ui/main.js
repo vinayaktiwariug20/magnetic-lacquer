@@ -25,6 +25,7 @@ import { findSnap } from '../core/snap.js';
 import { lightPosition, lightParamAt, stepLight } from '../core/lightPath.js';
 import {
   createFlakes, resetFlakes, stepFlakes, viscosityAt, alignTime, DEFAULT_POLISH,
+  POLISH_PRESETS, POLISH_PRESET_KEYS,
 } from '../core/dynamics.js';
 import {
   posedMagnets, MOTION_KINDS, defaultMotion, unposeMagnet, nailFrame,
@@ -74,6 +75,11 @@ const state = {
     sweep: 2.4,     // half-arc of the arc sweep, radians
     centre: 0,      // the angle the arc sweep rocks about
     phase: 0,
+    // The arc paths are ellipses. `distance` is the semi-axis along the nail;
+    // `aspect` scales the one across it, so 1 is a circle and 0 collapses the
+    // figure to a line. `ellipseAngle` turns it in the horizontal plane.
+    aspect: 1,
+    ellipseAngle: 0,
     // Linear mode. lineAngle 0 travels along +X (across the nail); lineOffset
     // shifts the whole line sideways, so 0 passes directly overhead.
     lineAngle: 0,
@@ -106,6 +112,10 @@ const state = {
   // Polish rheology. See dynamics.js - these are the knobs that decide whether
   // a moving tool leaves a mark or not.
   polish: { ...DEFAULT_POLISH },
+  // Which named bottle the polish knobs were last loaded from. Editing any of
+  // them by hand leaves this stale on purpose - it is a starting point, not a
+  // mode - so it reads 'custom' the moment you touch anything.
+  polishPreset: 'stock',
 
   // The clock. `live` off means the static steady-state model, which is what
   // the sandbox has always done and is still the right answer for a tool held
@@ -1096,6 +1106,7 @@ function syncMaterial() {
 
 const presetSel = document.getElementById('preset');
 const presetNote = document.getElementById('presetNote');
+const polishNote = document.getElementById('polishNote');
 
 for (const key of PRESET_KEYS) {
   const o = document.createElement('option');
@@ -1156,6 +1167,9 @@ function loadTechnique(key) {
   state.sim.startTime = t.startTime ?? 0;
   state.sim.t = state.sim.startTime;
   state.polish = { ...DEFAULT_POLISH, ...(t.polish ?? {}) };
+  // A technique brings its own polish, so whatever bottle was selected no
+  // longer describes what is loaded.
+  state.polishPreset = 'custom';
   loadScene({
     ...t.build(), note: t.note, showFinger: t.finger !== false,
     unwrapChannel: t.unwrapChannel,
@@ -1260,20 +1274,40 @@ function rebuildGUI() {
   fp.add(acts, 'cure').name('❄ cure / set now');
 
   const fpp = fp.addFolder('Polish properties').open(false);
-  fpp.add(state.polish, 'kind', ['regular', 'gel']).name('type').onChange(markDirty);
+  fpp.add(state, 'polishPreset', ['custom', ...POLISH_PRESET_KEYS])
+    .name('bottle')
+    .onChange((key) => {
+      if (key === 'custom') return;
+      state.polish = { ...DEFAULT_POLISH, ...POLISH_PRESETS[key].values };
+      polishNote.textContent = POLISH_PRESETS[key].note;
+      flakes = null; // kSpread and the chain state are baked into the ensemble
+      restart(state.sim.startTime);
+      rebuildGUI();
+      markDirty();
+    });
+  const markCustom = () => { state.polishPreset = 'custom'; markDirty(); };
+  fpp.add(state.polish, 'kind', ['regular', 'gel']).name('type').onChange(markCustom);
   fpp.add(state.polish, 'eta0', 0.05, 5, 0.05).name('fresh viscosity (Pa·s)')
-    .onChange(markDirty);
+    .onChange(markCustom);
   fpp.add(state.polish, 'dryTime', 4, 120, 1).name('drying time constant (s)')
-    .onChange(markDirty);
+    .onChange(markCustom);
   fpp.add(state.polish, 'setViscosity', 100, 20000, 100).name('sets above (Pa·s)')
-    .onChange(markDirty);
+    .onChange(markCustom);
   fpp.add(state.polish, 'chi', 0.2, 20, 0.1).name('pigment susceptibility')
-    .onChange(markDirty);
+    .onChange(markCustom);
   fpp.add(state.polish, 'Bsat', 0.005, 0.4, 0.005).name('pigment saturates at (T)')
-    .onChange(markDirty);
+    .onChange(markCustom);
   fpp.add(state.polish, 'kSpread', 0, 1.5, 0.05)
     .name('flake size spread (σ)')
-    .onChange(() => { flakes = null; markDirty(); });
+    .onChange(() => { flakes = null; markCustom(); });
+  // Chaining. Off in the stock bottle, and load-bearing in the fast one - it is
+  // the only thing in the module that stiffens a coat while it is still wet.
+  fpp.add(state.polish, 'chaining').name('flakes chain up')
+    .onChange(() => { flakes = null; markCustom(); });
+  fpp.add(state.polish, 'chainRate', 0.01, 2, 0.01).name('chain formation (1/s)')
+    .onChange(markCustom);
+  fpp.add(state.polish, 'chainStiffness', 1, 200, 1).name('chained drag ×')
+    .onChange(markCustom);
   fpp.add(state.sim, 'perTexel', 4, 48, 1).name('flakes per texel')
     .onChange(() => { flakes = null; markDirty(); });
 
@@ -1312,6 +1346,11 @@ function rebuildGUI() {
   fArc.add(state.light, 'centre', -Math.PI, Math.PI, 0.01).name('centre (rad)');
   fArc.add(state.light, 'azimuth', -Math.PI, Math.PI, 0.01)
     .name('azimuth  0=free edge').listen();
+  // 0 collapses the ellipse onto a line through the nail, which is a legitimate
+  // and useful setting - a strip light seen end on.
+  fArc.add(state.light, 'aspect', 0, 3, 0.01).name('across/along  1=circle');
+  fArc.add(state.light, 'ellipseAngle', -Math.PI, Math.PI, 0.01)
+    .name('ellipse turn (rad)');
   fli.add(state.light, 'height', -90, 120, 1).name('height (mm)');
   // 0 is legitimate: distance is the HORIZONTAL radius, so distance 0 with a
   // positive height puts the light directly overhead.
@@ -1394,6 +1433,13 @@ const CONTROL_HELP = {
   'solve res (length)': 'Solve grid for the static, full-quality solve.',
   'solve res (width)': 'Solve grid for the static, full-quality solve.',
   'direction  0=across nail': 'Heading of the light track. 0 sweeps it across the nail, which is the direction a cat-eye line responds to.',
+  'across/along  1=circle':
+    'Shape of the arc path. 1 is a circle; below 1 squashes it across the nail '
+    + 'and above 1 stretches it, so the source is nearer on one axis than the '
+    + 'other. 0 collapses it to a line - a strip light seen end on. A pattern '
+    + 'with a symmetry axis (the halo) ignores a circling light and only '
+    + 'answers an elliptical one.',
+  'ellipse turn (rad)': 'Turns the elliptical path in the horizontal plane. No effect at aspect 1, where the path is already a circle.',
   'unwrapped viewpoint': 'Whether the flat map is drawn head-on or from where the camera currently is.',
 };
 

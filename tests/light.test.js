@@ -168,3 +168,86 @@ describe('linear path', () => {
     expect(stepLight(l, 0.5)).toBe(0.4);
   });
 });
+
+describe('the arc paths are ellipses', () => {
+  it('aspect 1 is exactly the circle the arc modes used to be', () => {
+    // Backwards compatibility, and the reason both fields are read with ??:
+    // a light object that predates them must still trace a circle.
+    for (const p of [0, 0.7, 1.9, -2.6, Math.PI]) {
+      const withDefault = lightPosition(L({ aspect: 1, ellipseAngle: 0 }), C, p);
+      const withNeither = lightPosition(L({}), C, p);
+      for (let k = 0; k < 3; k++) {
+        expect(withDefault[k]).toBeCloseTo(withNeither[k], 12);
+      }
+    }
+  });
+
+  it('aspect scales the across-nail axis and leaves the along-nail one alone', () => {
+    const l = L({ aspect: 0.25, distance: 60 });
+    // Azimuth 0 is the +Y semi-axis: untouched.
+    expect(lightPosition(l, C, 0)[1]).toBeCloseTo(60, 9);
+    expect(lightPosition(l, C, Math.PI)[1]).toBeCloseTo(-60, 9);
+    // Azimuth +/-pi/2 is the +/-X one: scaled.
+    expect(lightPosition(l, C, Math.PI / 2)[0]).toBeCloseTo(15, 9);
+    expect(lightPosition(l, C, -Math.PI / 2)[0]).toBeCloseTo(-15, 9);
+  });
+
+  it('every point of the path lies on the ellipse', () => {
+    // (u/a)^2 + (v/b)^2 = 1 in the ellipse's own frame, for any turn.
+    for (const [aspect, ellipseAngle] of [[0.4, 0], [2.2, 0.9], [1, -2.1]]) {
+      const l = L({ aspect, ellipseAngle, distance: 55, height: 12 });
+      const b = 55;
+      const a = 55 * aspect;
+      for (let k = 0; k < 32; k++) {
+        const p = lightPosition(l, C, (k / 32) * 2 * Math.PI - Math.PI);
+        // Rotate back out of the ellipse frame.
+        const ct = Math.cos(-ellipseAngle);
+        const st = Math.sin(-ellipseAngle);
+        const u = p[0] * ct - p[1] * st;
+        const v = p[0] * st + p[1] * ct;
+        expect((u / a) ** 2 + (v / b) ** 2).toBeCloseTo(1, 9);
+        expect(p[2]).toBeCloseTo(12, 9);
+      }
+    }
+  });
+
+  it('turning the ellipse is a rigid rotation, so distances are preserved', () => {
+    for (const p of [0, 1.1, -2.4]) {
+      const flat = lightPosition(L({ aspect: 0.3, ellipseAngle: 0 }), C, p);
+      const turned = lightPosition(L({ aspect: 0.3, ellipseAngle: 1.3 }), C, p);
+      expect(Math.hypot(turned[0], turned[1]))
+        .toBeCloseTo(Math.hypot(flat[0], flat[1]), 9);
+    }
+  });
+
+  it('aspect 0 collapses the path onto a line through the nail', () => {
+    const l = L({ aspect: 0, distance: 60, ellipseAngle: 0 });
+    for (let k = 0; k < 16; k++) {
+      const p = lightPosition(l, C, (k / 16) * 2 * Math.PI);
+      expect(p[0]).toBeCloseTo(0, 9);
+      expect(Math.abs(p[1])).toBeLessThanOrEqual(60 + 1e-9);
+    }
+    // And it still reaches both ends of that line.
+    expect(lightPosition(l, C, 0)[1]).toBeCloseTo(60, 9);
+    expect(lightPosition(l, C, Math.PI)[1]).toBeCloseTo(-60, 9);
+  });
+
+  it('the drawn path and the animated light agree on an ellipse too', () => {
+    // The same guarantee the circle already had: the line the UI draws is
+    // generated through lightPosition/lightParamAt, so it cannot drift from
+    // where the light actually goes.
+    const l = L({ mode: 'orbit', aspect: 0.5, ellipseAngle: 0.6, auto: true });
+    const drawn = [];
+    for (let k = 0; k <= 64; k++) {
+      drawn.push(lightPosition(l, C, lightParamAt(l, (k / 32) - 1)));
+    }
+    const moving = { ...l, phase: 0 };
+    for (let k = 0; k < 40; k++) {
+      const p = lightPosition(moving, C, stepLight(moving, 0.02));
+      const near = drawn.some(
+        (q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 6,
+      );
+      expect(near, 'the light left the drawn track').toBe(true);
+    }
+  });
+});

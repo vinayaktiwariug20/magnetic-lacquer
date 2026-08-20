@@ -491,3 +491,91 @@ describe('the glass bead only survives if the tool is taken away', () => {
     }
   });
 });
+
+describe('the halo is a ring, and the standoff is what sizes it', () => {
+  const nail = createNail({
+    position: [0, 0, 0], transverseCurv: 0.085, longitudinalCurv: 0.018,
+  });
+  const grid = buildNailGrid({ ...nail, ...RES });
+
+  /** Opposed pair tip-to-base, null riding at height z0. */
+  const pair = (z0, sep = 12) => [
+    createMagnet({
+      type: 'box', size: { sx: 16, sy: 8, sz: 16 }, position: [0, sep, z0],
+      quaternion: quatFromAxisAngle([1, 0, 0], Math.PI / 2),
+    }),
+    createMagnet({
+      type: 'box', size: { sx: 16, sy: 8, sz: 16 }, position: [0, -sep, z0],
+      quaternion: quatFromAxisAngle([1, 0, 0], -Math.PI / 2),
+    }),
+  ];
+
+  /** Rim radius (first 45 deg crossing) out from the centre, per axis. */
+  function rim(magnets) {
+    const finish = computeFinish(grid, buildFaces(magnets), {});
+    const rowMid = Math.floor(grid.nv / 2);
+    const colMid = Math.floor(grid.nu / 2);
+    const cross = (axis) => {
+      const n = axis === 'x' ? grid.nv : grid.nu;
+      for (let k = 0; k < n; k++) {
+        const i = axis === 'x' ? colMid * grid.nv + k : k * grid.nv + rowMid;
+        const c = axis === 'x' ? grid.position[i * 3] : grid.position[i * 3 + 1];
+        if (c >= 0 && finish.tilt[i] >= 45) return c;
+      }
+      return null;
+    };
+    return { x: cross('x'), y: cross('y'), centre: finish.tilt[colMid * grid.nv + rowMid] };
+  }
+
+  it('closes a ring once the null is clear of the plate', () => {
+    const r = rim(pair(7));
+    // Standing dark core, and a rim reached in BOTH directions - which is what
+    // makes the contour closed rather than a stripe down the nail.
+    expect(r.centre).toBeLessThan(15);
+    expect(r.x, 'no rim across the nail').not.toBeNull();
+    expect(r.y, 'no rim along the nail').not.toBeNull();
+    // Roughly round: the quadrupole's 2:1 stretch across the nail and the
+    // nail's own arch pull the other way and nearly cancel.
+    expect(r.y / r.x).toBeGreaterThan(1.0);
+    expect(r.y / r.x).toBeLessThan(1.35);
+  });
+
+  it('sizes the ring by standoff, and saturates', () => {
+    const radii = [1, 3, 5, 7, 9].map((z0) => rim(pair(z0)).x);
+    for (const r of radii) expect(r).not.toBeNull();
+    // Monotone non-decreasing: lifting the pair opens the halo.
+    for (let k = 1; k < radii.length; k++) {
+      expect(radii[k], `standoff ${k} shrank the ring`)
+        .toBeGreaterThanOrEqual(radii[k - 1]);
+    }
+    expect(radii[0]).toBeLessThan(3);
+    expect(radii[radii.length - 1]).toBeGreaterThan(5);
+  });
+
+  it('degenerates when the null is dragged down onto the plate', () => {
+    // At zero standoff the field is in-plane over the whole nail: everything
+    // lies flat, there is no standing core, and the ring is gone. This is the
+    // cusp preset, and it is the lower bound on the technique.
+    const flat = computeFinish(grid, buildFaces(pair(0)), {});
+    let lying = 0;
+    for (let i = 0; i < grid.count; i++) if (flat.tilt[i] > 80) lying++;
+    expect(lying / grid.count, 'plate did not go uniformly flat').toBeGreaterThan(0.9);
+  });
+
+  it('does not depend on the drying window, unlike every other technique', () => {
+    // The pair re-combs every texel whatever the viscosity, so the velvet laid
+    // first is erased and the start time does not matter. That is the claim
+    // separating this from the S-curve and the bead.
+    const t = TECHNIQUES.halo;
+    const runs = [0, 150, 200].map((startTime) => play({
+      ...t.build(), polish: t.polish, startTime, duration: t.duration,
+    }));
+    for (const r of runs) expect(Number.isFinite(r.finish.stats.meanTilt)).toBe(true);
+    for (let k = 1; k < runs.length; k++) {
+      expect(
+        Math.abs(runs[k].finish.stats.meanTilt - runs[0].finish.stats.meanTilt),
+        'start time changed the halo',
+      ).toBeLessThan(1);
+    }
+  });
+});

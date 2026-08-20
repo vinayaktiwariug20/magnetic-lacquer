@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createFlakes, resetFlakes, stepFlakes, viscosityAt, alignRate, alignTime,
   driftSpeed, transportFlakes, DEFAULT_POLISH,
+  POLISH_PRESETS, POLISH_PRESET_KEYS,
 } from '../src/core/dynamics.js';
 import { buildNailGrid, createNail } from '../src/core/nail.js';
 import { buildFaces, MU0 } from '../src/core/field.js';
@@ -396,5 +397,103 @@ describe('chaining', () => {
     expect(Math.max(...fl.chain)).toBeGreaterThan(0);
     resetFlakes(fl, grid);
     expect(Math.max(...fl.chain)).toBe(0);
+  });
+});
+
+describe('the named polishes behave the way their notes claim', () => {
+  const nail = createNail({ position: [0, 0, 0] });
+  const grid = buildNailGrid({ ...nail, resU: 6, resV: 4 });
+  const n = grid.count;
+
+  const uniform = (axis, B) => {
+    const arr = new Float32Array(n * 3);
+    const mag = new Float32Array(n);
+    for (let i = 0; i < n; i++) { arr[i * 3 + axis] = B; mag[i] = B; }
+    return { B: arr, bmag: mag };
+  };
+  const X = uniform(0, 0.1);
+  const Y = uniform(1, 0.1);
+
+  const angleFromX = (f) => {
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const d = f.director;
+      const l = Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]) || 1;
+      s += Math.acos(Math.min(1, Math.abs(d[i * 3]) / l)) * 180 / Math.PI;
+    }
+    return s / n;
+  };
+
+  /**
+   * Comb the pile one way, then at time t swing the tool 90 degrees and hold.
+   * Returns the fraction of the full turn that lands - which is exactly the
+   * thing a user can report as "can I still change it?".
+   */
+  function swing(polish, t, hold = 2, dt = 0.02) {
+    const f = createFlakes(grid, { perTexel: 16, kSpread: polish.kSpread ?? DEFAULT_POLISH.kSpread });
+    for (let u = 0; u < t; u += dt) { f.t = u; stepFlakes(f, grid, X.B, X.bmag, polish, dt); }
+    const before = angleFromX(f);
+    for (let u = 0; u < hold; u += dt) { f.t = t + u; stepFlakes(f, grid, Y.B, Y.bmag, polish, dt); }
+    return Math.max(0, Math.min(1, (angleFromX(f) - before) / Math.max(1e-9, 90 - before)));
+  }
+
+  const resolve = (key) => ({ ...DEFAULT_POLISH, ...POLISH_PRESETS[key].values });
+
+  it('every named polish is complete and finite', () => {
+    for (const key of POLISH_PRESET_KEYS) {
+      const p = resolve(key);
+      expect(POLISH_PRESETS[key].label, `${key} has no label`).toBeTruthy();
+      expect(POLISH_PRESETS[key].note, `${key} has no note`).toBeTruthy();
+      for (const f of ['eta0', 'dryTime', 'setViscosity', 'chi', 'Bsat']) {
+        expect(Number.isFinite(p[f]), `${key}.${f}`).toBe(true);
+        expect(p[f], `${key}.${f}`).toBeGreaterThan(0);
+      }
+      expect(viscosityAt(p, 0)).toBeCloseTo(p.eta0, 9);
+    }
+  });
+
+  it('the fast lacquer closes its window in tens of seconds, the stock one does not', () => {
+    const fast = resolve('fastLacquer');
+    const stock = resolve('stock');
+    // Fast: full early, gone by half a minute.
+    expect(swing(fast, 5)).toBeGreaterThan(0.7);
+    expect(swing(fast, 30)).toBeLessThan(0.15);
+    expect(swing(fast, 60)).toBeLessThan(0.05);
+    // Stock: still fully re-combable where the fast one is already dead. This
+    // gap is the whole reason the fast bottle exists.
+    expect(swing(stock, 30)).toBeGreaterThan(0.7);
+    expect(swing(stock, 60)).toBeGreaterThan(0.7);
+  });
+
+  it('the graded middle needs chaining - viscosity alone gives a cliff', () => {
+    // The claim in the POLISH_PRESETS docstring, and the outside evidence for
+    // the chaining model. Strip chaining out but keep the same drying curve:
+    // the coat then stays fully responsive right up until it sets.
+    const fast = resolve('fastLacquer');
+    const noChain = { ...fast, chaining: false };
+    expect(fast.chaining).toBe(true);
+    // With chaining the response has decayed by twelve seconds...
+    const withChain12 = swing(fast, 12);
+    const noChain12 = swing(noChain, 12);
+    expect(withChain12).toBeLessThan(noChain12 - 0.2);
+    // ...while without it, twelve seconds is indistinguishable from five.
+    expect(Math.abs(noChain12 - swing(noChain, 5))).toBeLessThan(0.1);
+  });
+
+  it('gel does not dry, so its window never closes on its own', () => {
+    const gel = resolve('gel');
+    expect(viscosityAt(gel, 0)).toBeCloseTo(viscosityAt(gel, 3600), 9);
+    expect(swing(gel, 300)).toBeGreaterThan(0.7);
+    // ...until it is cured, and then nothing moves at all.
+    expect(viscosityAt({ ...gel, cured: true }, 10)).toBe(Infinity);
+  });
+
+  it('the slow lacquer is strictly more forgiving than the fast one', () => {
+    const slow = resolve('slowLacquer');
+    const fast = resolve('fastLacquer');
+    for (const t of [12, 30, 60]) {
+      expect(swing(slow, t), `slow should outlast fast at ${t}s`)
+        .toBeGreaterThan(swing(fast, t));
+    }
   });
 });

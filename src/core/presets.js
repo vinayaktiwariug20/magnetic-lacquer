@@ -396,6 +396,61 @@ export const PRESETS = {
     }),
   },
 
+  hybridVelvetCatEye: {
+    label: 'Hybrid velvet / cat eye (bar bridging a velvet horseshoe)',
+    note: 'The velvet horseshoe straddling the nail, with a bar magnet laid '
+        + 'ACROSS ITS TWO TIPS so the bar ends up just above the plate. Two '
+        + 'tools, two jobs: the bar draws a line, and the horseshoe stops the '
+        + 'rest of the nail going dark behind it. '
+        + 'In an ordinary cat eye the flakes out at the sidewalls stand on end '
+        + '- that is what makes the background black, and it is why the line '
+        + 'reads as a stripe on dark. Here the horseshoe holds a broad, even, '
+        + 'in-plane field under the whole plate, so nothing is allowed to stand '
+        + 'fully up. Measured at the sidewall: 4 degrees off the normal with '
+        + 'the bar alone against 45 with both, so the edges keep mirroring. '
+        + 'Pile parallelism lands at 15 against 8 for plain velvet and 42 for '
+        + 'the bar on its own - a real blend rather than one winning. '
+        + 'It is also the BRIGHTEST of the three, which is not obvious: mean '
+        + 'alignment order 0.96, against 0.87 for the horseshoe alone and 0.64 '
+        + 'for the bar alone. Adding a second field everywhere recruits flakes '
+        + 'that neither tool was aligning by itself. '
+        + 'Bar height is the blend control - raise it toward the yoke '
+        + 'and the line softens back into plain velvet, drop it and the line '
+        + 'sharpens while the edges start to dim toward an ordinary cat eye. '
+        + 'TWO WAYS TO LOSE IT, both worth trying in here. Flip the bar (select '
+        + 'it and toggle its polarity) and the two tools partly cancel: order '
+        + 'falls 0.96 -> 0.67, the weakest point on the plate drops from 140 mT '
+        + 'to 14, and the clean single line becomes a lopsided double band. '
+        + 'Second, the bar has to BE a magnet. Swap it for soft iron and the '
+        + 'scene collapses back to plain velvet - parallelism 8.6 against 8.4 '
+        + 'for the horseshoe on its own - because a magnet with mu_r ~ 1.05 '
+        + 'adds its own field rather than redirecting the horseshoe field. '
+        + 'Note the caveat: the bar floats in the gap here rather than '
+        + 'pressing against both pole faces, and a steel bar in real contact '
+        + 'with them '
+        + 'would shunt considerably harder than this scene shows.',
+    build: () => ({
+      nail: createNail({
+        position: [0, 0, 0], transverseCurv: 0.07, longitudinalCurv: 0.015,
+      }),
+      magnets: [
+        createMagnet({
+          type: 'horseshoe', name: 'velvet horseshoe',
+          size: { legLength: 16, legWidth: 6, depth: 16, gap: 16, yoke: 6 },
+          position: [0, 0, 22],
+          quaternion: quatFromAxisAngle([0, 1, 0], Math.PI),
+          Br: 1.35,
+        }),
+        createMagnet({
+          type: 'box', name: 'bar bridging the tips',
+          size: { sx: 6, sy: 22, sz: 6 },
+          position: [0, 0, 8],
+          quaternion: quatFromAxisAngle([0, 1, 0], Math.PI / 2),
+        }),
+      ],
+    }),
+  },
+
   sphere: {
     label: 'Sphere: the clean reference magnet',
     note: 'A uniformly magnetised sphere, held over the nail. Outside it the '

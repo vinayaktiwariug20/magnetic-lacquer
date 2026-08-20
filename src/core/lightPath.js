@@ -14,6 +14,26 @@
 // front of the nail tip, +/-pi behind the cuticle, +/-pi/2 out to the sides.
 // `distance` is the horizontal radius only, so distance 0 with a positive
 // height puts the light directly overhead.
+//
+// THE ARC PATHS ARE ELLIPSES, not circles. `distance` is the semi-axis along
+// the nail (the direction azimuth 0 points), and `aspect` scales the
+// perpendicular one, so aspect 1 is the circle the arc modes used to be.
+// `ellipseAngle` then turns the whole figure in the horizontal plane.
+//
+// This matters because a strip light overhead, a window, and a ring light are
+// all different SHAPES of source, and the finish reads them differently - an
+// axially symmetric pile answers a circling light with no change at all, while
+// an elliptical one makes the halo breathe once per half turn. The degenerate
+// cases are the useful landmarks: aspect 1 is a circle, aspect 0 collapses the
+// figure onto a line through the nail, and everything between is a source that
+// is closer on one axis than the other.
+//
+// One consequence to keep in mind: on an ellipse the path parameter is no
+// longer the geometric bearing. Equal steps in `param` are equal steps in the
+// PARAMETRIC angle, which on a squashed figure crowd together near the long
+// ends - so an auto-moving light slows down where the ellipse is widest. That
+// is what an off-centre source actually does, but it does mean the `azimuth`
+// readout is a parameter rather than a compass reading unless aspect is 1.
 
 export const wrapPi = (x) => {
   const t = (x + Math.PI) % (2 * Math.PI);
@@ -38,9 +58,19 @@ export function lightPosition(L, c, param) {
       c[2] + L.height,
     ];
   }
+  // Ellipse in the horizontal plane: `distance` along the azimuth-0 axis,
+  // scaled by `aspect` on the perpendicular one, then turned by ellipseAngle.
+  // Both default so that an unset light is exactly the old circle.
+  const b = L.distance;
+  const a = L.distance * (L.aspect ?? 1);
+  const u = Math.sin(param) * a;
+  const v = Math.cos(param) * b;
+  const th = L.ellipseAngle ?? 0;
+  const ct = Math.cos(th);
+  const st = Math.sin(th);
   return [
-    c[0] + Math.sin(param) * L.distance,
-    c[1] + Math.cos(param) * L.distance,
+    c[0] + u * ct - v * st,
+    c[1] + u * st + v * ct,
     c[2] + L.height,
   ];
 }

@@ -25,7 +25,7 @@ that depend on *moving* the tool, and to say when they will and will not work.
 
 ```
 npm install
-npm test      # 253 tests: field solver, finish model, dynamics, validation
+npm test      # 271 tests: field solver, finish model, dynamics, validation
 npm run dev   # http://localhost:5173
 ```
 
@@ -129,7 +129,7 @@ sets the interactive resolution ceiling.
 
 ## Validation
 
-`npm test` — 253 tests. Everything below runs headlessly, and the solver was
+`npm test` — 271 tests. Everything below runs headlessly, and the solver was
 finished and green before any UI existed.
 
 ### The gate: analytic vs quadrature (`tests/rect.test.js`)
@@ -215,10 +215,25 @@ catEyeBelow     52            50.8                   160      cat eye
 velvet          78             8.5                   117      velvet
 reverseVelvet    9             6.6                   117      reverse velvet
 velvetWide      57            19.3                   282      soft / velvety
+hybridVelvet    66            15.3                   209      line on a shimmer
 ```
 
 Velvet and reverse velvet are *equally uniform*; they differ only in tilt. One
 lies flat, the other stands on end.
+
+That last row is a **blend**, and it is the reason the parallelism column is
+worth having. A bar magnet laid across the tips of a velvet horseshoe sits at
+15.3 — between velvet's 8.3 and the cat eye's 47.1 — because the two tools do
+different jobs at once. The bar draws a line; the horseshoe holds a broad
+in-plane field under the whole plate so the sidewalls are never allowed to stand
+fully up. Measured at the sidewall: **4° off the normal with the bar alone
+against 45° with both**, which is the difference between a stripe on black and a
+stripe on a shimmer.
+
+It is also the brightest scene in the set — mean alignment order **0.96**,
+against 0.87 for the horseshoe alone and 0.64 for the bar alone. Two fields
+overlapping recruit flakes that neither tool was aligning by itself, which is
+not what you would guess from either finish separately.
 
 ### Cat eye: a transition, not a pole
 
@@ -695,6 +710,51 @@ enough that weak-field regions run out of time before they finish turning. So
 multi-step techniques and lag-based techniques live in the *same* window, and
 that window is the thing to learn to feel for.
 
+**Halo: a ring, from a field null.** Two bars laid tip-to-base with *like poles
+facing*, so their fields oppose and there is an exact zero between them — the
+one thing a single magnet never has. Near a null the field is a quadrupole, and
+being divergence-free fixes its shape: the axial gradient is twice the
+transverse one and opposite in sign. That leaves **B** normal to the plate under
+the null and tipping over as you move away in any direction, so tilt grows with
+distance from the axis and its level sets are *closed curves*. The halo is a
+tilt level set — which is also why it breathes with viewing angle once set, a
+different specular angle picking a different contour.
+
+The instrument is the **standoff**, not the separation and not the strength.
+Because the pair is symmetric the null rides at the bars' own height, and the
+ring follows it:
+
+| standoff | rim radius | aspect (along/across) | mean order |
+|---|---|---|---|
+| 1 mm | 2.4 mm | 0.37 — a slot, not a ring | 0.98 |
+| 3 mm | 4.3 mm | **0.94 — roundest** | 1.00 |
+| 6 mm | 5.2 mm | 1.20 | 0.98 |
+| 12 mm | 5.6 mm | 1.19 | 0.78 |
+
+Lifting opens the halo almost for free — the opposite of the single-magnet case,
+where height is paid for in field strength *cubed*. Pressing down shrinks it,
+and past about 3 mm flattens it: at 0 the arrangement degenerates into the
+`cusp` preset, the whole plate lying flat around one dark point. The roundest
+setting is also just inside the finger, so the bottom of the window is set by a
+hand rather than by physics.
+
+That it comes out anywhere near round is two effects nearly cancelling. The
+quadrupole is stretched 2:1 *across* the nail by the factor above; the nail's
+own arch — transverse curvature five times the longitudinal — stretches it back
+*along*, because tilt is read against the local normal. Neither is round alone.
+Turning the same pair to point *through* the plate gives 1.5 rather than 1.2, so
+the arrangement people describe is the rounder one, and not by accident.
+
+**Two things here contradict the rest of this section, which is why it is worth
+stating.** The velvet laid first is *erased*: the pair re-combs every texel at
+every workable point on the drying curve, its field being over a hundred
+millitesla where the order threshold is twelve. Weaken it until some velvet
+survives and the *whole nail* survives instead — there is no setting that keeps
+a disc and combs the rest. And so, uniquely among the techniques here, this one
+does not use the drying window at all: start it anywhere below the set point and
+the result is identical. Every other scene on this page is about timing. **The
+halo is geometry.**
+
 ---
 
 ## Reachability
@@ -853,8 +913,9 @@ magnets.
   per-stop lift and turn — plus an in-hand window, so a tool can be picked up
   and put down mid-take.
 * **Techniques**: the settle control, glass bead by spinning and by circling,
-  the two-stage S-curve, pulling a wide field into a tight line as it sets, and
-  the same S-curve on gel for comparison.
+  the two-stage S-curve, pulling a wide field into a tight line as it sets, the
+  halo — a ring from an opposed pair's field null — and the same S-curve on gel
+  for comparison.
 * **Readouts**: `|B|` at centre, min/max/mean, spread %, mean tilt from normal
   and tilt spread, mean alignment order, fibre fan kind and gradient, equivalent
   mirror focal length, and which way the sheen will sweep. With the clock
@@ -1036,7 +1097,7 @@ src/core/      physics + finish, dependency free, runs headless
   presets.js     scene presets (still lifes)
   techniques.js  scenes with motion and a clock
 src/ui/        three.js renderer, shader, GUI
-tests/         253 tests
+tests/         271 tests
 ```
 
 ---
