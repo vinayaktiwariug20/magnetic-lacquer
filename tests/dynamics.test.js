@@ -497,3 +497,174 @@ describe('the named polishes behave the way their notes claim', () => {
     }
   });
 });
+
+describe('the starting coat', () => {
+  it('starts every texel as unit vectors spread through 3D, not flattened into a plane', () => {
+    // Regression. randomRotation once built (v v^T - I) R with a UNIT v, which
+    // is a rank-2 projection rather than a rotation, so each texel's ensemble
+    // began squashed into one plane at about half length. det(<n n^T>) is
+    // 1/27 for a perfectly isotropic set and zero for a planar one.
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 16 });
+    const N = fl.perTexel;
+    let worstDet = Infinity;
+    for (let i = 0; i < grid.count; i++) {
+      let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+      for (let f = 0; f < N; f++) {
+        const q = (i * N + f) * 3;
+        const x = fl.dirs[q]; const y = fl.dirs[q + 1]; const z = fl.dirs[q + 2];
+        expect(Math.hypot(x, y, z)).toBeCloseTo(1, 5);
+        xx += x * x / N; yy += y * y / N; zz += z * z / N;
+        xy += x * y / N; xz += x * z / N; yz += y * z / N;
+      }
+      const det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+      worstDet = Math.min(worstDet, det);
+    }
+    expect(worstDet).toBeGreaterThan(0.025);
+  });
+});
+
+describe('flake (platelet) mode', () => {
+  const FLAKE = { particle: 'flake' };
+
+  it('is off by default', () => {
+    expect(DEFAULT_POLISH.particle).toBe('rod');
+  });
+
+  it('turns every plate normal perpendicular to B, exactly, at any step size', () => {
+    // The platelet law is the rod law run backwards, so it keeps the closed
+    // form and the unconditional stability that comes with it.
+    const grid = gridFor(createNail());
+    const f = uniformField(grid, [0.06, 0, 0.02]);
+    const bl = Math.hypot(0.06, 0.02);
+    const b = [0.06 / bl, 0, 0.02 / bl];
+
+    const oneStep = createFlakes(grid, { perTexel: 12 });
+    stepFlakes(oneStep, grid, f.B, f.bmag, FLAKE, 4);
+    const many = createFlakes(grid, { perTexel: 12 });
+    for (let i = 0; i < 4000; i++) stepFlakes(many, grid, f.B, f.bmag, FLAKE, 0.001);
+
+    for (let q = 0; q < oneStep.dirs.length; q += 3) {
+      const n1 = [oneStep.dirs[q], oneStep.dirs[q + 1], oneStep.dirs[q + 2]];
+      const n2 = [many.dirs[q], many.dirs[q + 1], many.dirs[q + 2]];
+      expect(Math.hypot(...n1)).toBeCloseTo(1, 5);
+      expect(Math.abs(n1[0] * b[0] + n1[1] * b[1] + n1[2] * b[2])).toBeLessThan(1e-4);
+      expect(Math.abs(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2])).toBeGreaterThan(0.9999);
+    }
+  });
+
+  it('follows tan(theta) = tan(theta0) exp(+k t) on the way there', () => {
+    // One flake in a weak field along z, compared against brute-force RK4 of
+    // dtheta/dt = +k sin(theta) cos(theta).
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 3, kSpread: 0 });
+    const k = alignRate({}, viscosityAt({}, 0), 0.002);
+    const f = uniformField(grid, [0, 0, 0.002]);
+    const th0 = Math.acos(Math.abs(fl.dirs[2]));
+    const T = 0.7 / k;
+    stepFlakes(fl, grid, f.B, f.bmag, FLAKE, T);
+    let th = th0;
+    const h = T / 20000;
+    const g = (x) => k * Math.sin(x) * Math.cos(x);
+    for (let s = 0; s < 20000; s++) {
+      const a = g(th);
+      const bb = g(th + (h / 2) * a);
+      const c = g(th + (h / 2) * bb);
+      const d = g(th + h * c);
+      th += (h / 6) * (a + 2 * bb + 2 * c + d);
+    }
+    expect(Math.acos(Math.abs(fl.dirs[2]))).toBeCloseTo(th, 5);
+  });
+
+  it('a tool held still gives the rod answer: same fibre axis, no mirror', () => {
+    // Under one field a plate only has to put B in its face, so the normals
+    // spread round a ring and the pile reflects like a fibre along B. The
+    // static model must survive the change of shape exactly as it survives
+    // the addition of time.
+    const { nail, magnets } = PRESETS.catEye.build();
+    const grid = gridFor(nail);
+    const faces = buildFaces(magnets);
+    const stat = computeFinish(grid, faces, {});
+
+    const fl = createFlakes(grid, { perTexel: 16 });
+    stepFlakes(fl, grid, stat.B, stat.bmag, FLAKE, 2);
+    const dyn = computeFinish(grid, faces, {
+      director: fl.director, order: fl.order, plate: fl.plate, biax: fl.biax,
+    });
+
+    let sum = 0;
+    for (let i = 0; i < grid.count; i++) {
+      const d = Math.abs(
+        dyn.chain[i * 3] * stat.chain[i * 3]
+        + dyn.chain[i * 3 + 1] * stat.chain[i * 3 + 1]
+        + dyn.chain[i * 3 + 2] * stat.chain[i * 3 + 2],
+      );
+      sum += Math.acos(Math.min(1, d)) * 180 / Math.PI;
+    }
+    expect(sum / grid.count).toBeLessThan(0.01);
+    expect(dyn.stats.meanOrder).toBeGreaterThan(0.99);
+    // A ring of 16 normals is never perfectly round; this is that floor.
+    expect(dyn.stats.meanBiax).toBeLessThan(0.1);
+    expect(dyn.stats.meanTilt).toBeCloseTo(stat.stats.meanTilt, 1);
+  });
+
+  it('starts disordered: no field, no sheen of either kind', () => {
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 16 });
+    const zero = uniformField(grid, [0, 0, 0]);
+    stepFlakes(fl, grid, zero.B, zero.bmag, FLAKE, 0);
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    expect(mean(fl.order)).toBeLessThan(0.1);
+    expect(mean(fl.biax)).toBeLessThan(0.1);
+  });
+
+  it('two perpendicular fields leave one shared normal along B0 x B90', () => {
+    const grid = gridFor(createNail());
+    const fx = uniformField(grid, [0.05, 0, 0]);
+    const fy = uniformField(grid, [0, 0.05, 0]);
+    const fl = createFlakes(grid, { perTexel: 16 });
+    for (let c = 0; c < 3; c++) {
+      stepFlakes(fl, grid, fx.B, fx.bmag, FLAKE, 1);
+      stepFlakes(fl, grid, fy.B, fy.bmag, FLAKE, 1);
+    }
+    for (let i = 0; i < grid.count; i++) {
+      expect(fl.biax[i]).toBeGreaterThan(0.99);
+      expect(Math.abs(fl.plate[i * 3 + 2])).toBeGreaterThan(0.999);
+    }
+    // Rods with the same history just end on the last field. Nudged off
+    // exactly perpendicular, or every rod would sit on the 90 degree
+    // equilibrium the first hold left it on.
+    const fy2 = uniformField(grid, [0.002, 0.05, 0]);
+    const rods = createFlakes(grid, { perTexel: 16 });
+    for (let c = 0; c < 3; c++) {
+      stepFlakes(rods, grid, fx.B, fx.bmag, {}, 1);
+      stepFlakes(rods, grid, fy2.B, fy2.bmag, {}, 1);
+    }
+    for (let i = 0; i < grid.count; i++) {
+      expect(Math.abs(rods.director[i * 3 + 1])).toBeGreaterThan(0.999);
+      expect(rods.biax[i]).toBe(0);
+    }
+  });
+
+  it('a rod exactly perpendicular to a strong field stays put instead of going NaN', () => {
+    // Regression: c * exp(k dt) was 0 * Infinity at the 90 degree equilibrium.
+    const grid = gridFor(createNail());
+    const fx = uniformField(grid, [0.05, 0, 0]);
+    const fy = uniformField(grid, [0, 0.05, 0]);
+    const rods = createFlakes(grid, { perTexel: 8 });
+    stepFlakes(rods, grid, fx.B, fx.bmag, {}, 1);
+    stepFlakes(rods, grid, fy.B, fy.bmag, {}, 1);
+    expect(rods.dirs.every(Number.isFinite)).toBe(true);
+    expect(rods.director.every(Number.isFinite)).toBe(true);
+  });
+
+  it('resetting clears the plate state', () => {
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 8 });
+    const f = uniformField(grid, [0.05, 0, 0]);
+    stepFlakes(fl, grid, f.B, f.bmag, FLAKE, 1);
+    resetFlakes(fl, grid);
+    expect(fl.plate.every((v) => v === 0)).toBe(true);
+    expect(fl.biax.every((v) => v === 0)).toBe(true);
+  });
+});

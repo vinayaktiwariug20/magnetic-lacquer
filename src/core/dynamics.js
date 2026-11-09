@@ -159,6 +159,30 @@ export const DEFAULT_POLISH = {
   chaining: false,
   chainRate: 0.6,      // 1/s, at saturating field and full local order
   chainStiffness: 40,  // rotational drag multiplier of a fully chained texel
+
+  // --- PARTICLE SHAPE -----------------------------------------------------
+  //
+  // 'rod': each flake is one axis that turns PARALLEL to B. Every README
+  // number was taken with this.
+  //
+  // 'flake': each flake is a platelet with an easy PLANE, tracked by its
+  // normal n, which turns PERPENDICULAR to B (ported from the CSCI 596
+  // platelet model, spike/platelet_spike.py and c/soft.c):
+  //
+  //     U = (V dchi / 2 mu0) (B.n)^2,   dn/dt = -k (B.n)(B - (B.n) n)
+  //
+  // That is the rod equation with the sign flipped, so it keeps the same
+  // exact solution, now tan(theta) = tan(theta0) exp(+k t) with theta the
+  // angle from B, and the same k so that shape is the only difference.
+  //
+  // Under one held field the two are indistinguishable: a plate only has to
+  // put B somewhere in its face, so the normals spread round the ring
+  // perpendicular to B and the pile reflects like a fibre along B. The
+  // second axis shows up when the field DIRECTION changes and the face has to
+  // contain both directions in turn. Alternate a bar at 0 and 90 degrees and
+  // the normals converge on B0 x B90, flat and mirror-like where the two seams
+  // cross: a compact bead where rods can only print the last line.
+  particle: 'rod',
 };
 
 /**
@@ -316,13 +340,20 @@ function fibonacciHemisphere(n) {
 function randomRotation(rnd, m) {
   // Arvo's method: a random rotation about z composed with a Householder
   // reflection. Uniform on SO(3), and cheap.
+  //
+  // |v|^2 must be 2, not 1: the matrix below is (v v^T - I) R, which is the
+  // reflection (2 u u^T - I) R only when v = sqrt(2) u. With a unit v it is a
+  // rank-2 PROJECTION, and every texel's ensemble started flattened into one
+  // plane at about half length. Rods hid it (the first step renormalises, and
+  // the short vectors read as S = 0 at rest); plate normals cannot, because a
+  // plane of normals that contains B projects onto a single line.
   const th = 2 * Math.PI * rnd();
   const ph = 2 * Math.PI * rnd();
-  const zz = rnd();
+  const zz = 2 * rnd();
   const r = Math.sqrt(zz);
   const vx = Math.cos(ph) * r;
   const vy = Math.sin(ph) * r;
-  const vz = Math.sqrt(1 - zz);
+  const vz = Math.sqrt(2 - zz);
   const st = Math.sin(th);
   const ct = Math.cos(th);
   const sx = vx * ct - vy * st;
@@ -387,6 +418,11 @@ export function createFlakes(grid, opts = {}) {
     gain,
     director: new Float32Array(n * 3),
     order: new Float32Array(n),
+    // Flake mode only (zero for rods): the dominant plate normal, and how far
+    // the ensemble has gone from a ring of normals (0, reflects like a fibre)
+    // to one shared normal (1, reflects like a mirror).
+    plate: new Float32Array(n * 3),
+    biax: new Float32Array(n),
     conc: new Float32Array(n).fill(1),
     // Fraction of each texel's pigment bound into chains, 0..1. Stays zero
     // unless polish.chaining is on.
@@ -408,6 +444,8 @@ export function resetFlakes(flakes, grid) {
   flakes.dirs.set(fresh.dirs);
   flakes.gain.set(fresh.gain);
   flakes.director.fill(0);
+  flakes.plate.fill(0);
+  flakes.biax.fill(0);
   flakes.conc.fill(1);
   flakes.chain.fill(0);
   flakes.t = 0;
@@ -435,6 +473,7 @@ export function stepFlakes(flakes, grid, B, bmag, polish, dt) {
   const n = flakes.count;
   const N = flakes.perTexel;
   const dirs = flakes.dirs;
+  const plates = P.particle === 'flake';
 
   const eta = viscosityAt(P, flakes.t);
   flakes.eta = eta;
@@ -491,7 +530,9 @@ export function stepFlakes(flakes, grid, B, bmag, polish, dt) {
 
           // Nematic: flip into the hemisphere around B so the flake always
           // takes the short way round. Without this a flake at 179 degrees
-          // would crawl the long way to 180 instead of snapping to 0.
+          // would crawl the long way to 180 instead of snapping to 0. (For a
+          // plate normal it only fixes which side of 90 degrees we measure
+          // from; the plate heads for 90 either way.)
           let c = nx * bx + ny * by + nz * bz;
           if (c < 0) { nx = -nx; ny = -ny; nz = -nz; c = -c; }
 
@@ -510,8 +551,16 @@ export function stepFlakes(flakes, grid, B, bmag, polish, dt) {
 
           // theta1 = atan2(sin, cos * exp(k dt)) is tan(theta1) =
           // tan(theta0) exp(-k dt) written so it stays accurate at both ends.
+          // A plate normal runs the same law backwards, away from B toward
+          // 90 degrees: tan(theta1) = tan(theta0) exp(+k dt). d then comes
+          // out negative and the same rotation below turns it the other way.
+          // c is >= 0 after the flip above. Exactly 0 is the perpendicular
+          // equilibrium, where c * E would be 0 * Infinity = NaN once a strong
+          // field overflows E; the flake must stay put there instead.
           const th0 = Math.atan2(s, c);
-          const th1 = Math.atan2(s, c * E);
+          const th1 = plates
+            ? Math.atan2(s * E, c)
+            : Math.atan2(s, c > 0 ? c * E : 0);
           const d = th0 - th1;
           const cd = Math.cos(d);
           const sd = Math.sin(d);
@@ -531,7 +580,8 @@ export function stepFlakes(flakes, grid, B, bmag, polish, dt) {
     }
 
     // --- reduce the ensemble to a director and an order parameter ----------
-    reduceEnsemble(flakes, i, N);
+    if (plates) reducePlates(flakes, i, N);
+    else reduceEnsemble(flakes, i, N);
   }
 
   flakes.meanAlignTime = alignCount ? alignSum / alignCount : Infinity;
@@ -588,6 +638,105 @@ function reduceEnsemble(flakes, i, N) {
   // S = (3 lambda_max - 1) / 2, clamped: lambda is in [1/3, 1] for a trace-1
   // PSD tensor, so S lands in [0, 1].
   flakes.order[i] = Math.min(1, Math.max(0, (3 * lambda - 1) / 2));
+}
+
+/** Second moment <n n^T> of one texel's ensemble, as [xx, yy, zz, xy, xz, yz]. */
+function secondMoment(dirs, fbase, N, out) {
+  let qxx = 0, qyy = 0, qzz = 0, qxy = 0, qxz = 0, qyz = 0;
+  for (let f = 0; f < N; f++) {
+    const q = fbase + f * 3;
+    const x = dirs[q];
+    const y = dirs[q + 1];
+    const z = dirs[q + 2];
+    qxx += x * x; qyy += y * y; qzz += z * z;
+    qxy += x * y; qxz += x * z; qyz += y * z;
+  }
+  const inv = 1 / N;
+  out[0] = qxx * inv; out[1] = qyy * inv; out[2] = qzz * inv;
+  out[3] = qxy * inv; out[4] = qxz * inv; out[5] = qyz * inv;
+  return out;
+}
+
+const PLATE_ITERS = 32;
+const qScratch = new Float64Array(6);
+
+/**
+ * Reduce an ensemble of plate NORMALS. Q = <n n^T> has eigenvalues
+ * l1 >= l2 >= l3 summing to 1, and the two eigenvectors at the ends mean
+ * different things:
+ *
+ *   smallest (l3)  the direction every face contains, i.e. the fibre axis the
+ *                  pile reflects like. Reported as `director`, so tilt, lean,
+ *                  the fan readouts and chaining all keep their rod meaning.
+ *                  order = 1 - 3 l3: 0 for random (l3 = 1/3), 1 once every
+ *                  face contains it (l3 = 0).
+ *   largest (l1)   the shared face normal, reported as `plate`.
+ *                  biax = l1 - l2: 0 for a ring of normals around the fibre
+ *                  axis (one held field), 1 when every flake has the same
+ *                  normal (switched fields), 0 again for random.
+ *
+ * Both by power iteration seeded from last frame, which matters beyond speed:
+ * the ends go degenerate (the fibre axis is any in-face direction once the
+ * pile is a mirror; the normal is anywhere on the ring before it is), and a
+ * seeded iteration just stays put in the degenerate plane instead of
+ * flickering. A ring converges at ratio 1/2 per iteration on the fibre axis,
+ * hence more iterations than the rod reduction needs.
+ */
+function reducePlates(flakes, i, N) {
+  const dirs = flakes.dirs;
+  const fbase = i * N * 3;
+  const [qxx, qyy, qzz, qxy, qxz, qyz] = secondMoment(dirs, fbase, N, qScratch);
+  const tr = qxx + qyy + qzz;
+  const o3 = i * 3;
+
+  // --- fibre axis: dominant eigenvector of tr*I - Q -----------------------
+  let tx = flakes.director[o3];
+  let ty = flakes.director[o3 + 1];
+  let tz = flakes.director[o3 + 2];
+  if (!(tx * tx + ty * ty + tz * tz > 1e-6)) {
+    // Perpendicular to the first two normals is a good first guess, and is
+    // only degenerate if they are parallel.
+    const a = fbase;
+    const b = fbase + (N > 1 ? 3 : 0);
+    tx = dirs[a + 1] * dirs[b + 2] - dirs[a + 2] * dirs[b + 1];
+    ty = dirs[a + 2] * dirs[b] - dirs[a] * dirs[b + 2];
+    tz = dirs[a] * dirs[b + 1] - dirs[a + 1] * dirs[b];
+    if (!(tx * tx + ty * ty + tz * tz > 1e-6)) { tx = 0.48; ty = 0.6; tz = 0.64; }
+  }
+  for (let it = 0; it < PLATE_ITERS; it++) {
+    const wx = tr * tx - (qxx * tx + qxy * ty + qxz * tz);
+    const wy = tr * ty - (qxy * tx + qyy * ty + qyz * tz);
+    const wz = tr * tz - (qxz * tx + qyz * ty + qzz * tz);
+    const l = Math.hypot(wx, wy, wz);
+    if (l < 1e-20) break;
+    tx = wx / l; ty = wy / l; tz = wz / l;
+  }
+  const l3 = qxx * tx * tx + qyy * ty * ty + qzz * tz * tz
+    + 2 * (qxy * tx * ty + qxz * tx * tz + qyz * ty * tz);
+
+  // --- face normal: dominant eigenvector of Q -----------------------------
+  let px = flakes.plate[o3];
+  let py = flakes.plate[o3 + 1];
+  let pz = flakes.plate[o3 + 2];
+  if (!(px * px + py * py + pz * pz > 1e-6)) {
+    px = dirs[fbase]; py = dirs[fbase + 1]; pz = dirs[fbase + 2];
+  }
+  let l1 = 0;
+  for (let it = 0; it < PLATE_ITERS; it++) {
+    const wx = qxx * px + qxy * py + qxz * pz;
+    const wy = qxy * px + qyy * py + qyz * pz;
+    const wz = qxz * px + qyz * py + qzz * pz;
+    const l = Math.hypot(wx, wy, wz);
+    if (l < 1e-20) break;
+    px = wx / l; py = wy / l; pz = wz / l;
+    l1 = l;
+  }
+  const l2 = tr - l1 - l3;
+
+  flakes.director[o3] = tx; flakes.director[o3 + 1] = ty; flakes.director[o3 + 2] = tz;
+  flakes.plate[o3] = px; flakes.plate[o3 + 1] = py; flakes.plate[o3 + 2] = pz;
+  flakes.order[i] = Math.min(1, Math.max(0, 1 - 3 * l3 / (tr || 1)));
+  flakes.biax[i] = Math.min(1, Math.max(0, (l1 - l2) / (tr || 1)));
 }
 
 // ---------------------------------------------------------------------------

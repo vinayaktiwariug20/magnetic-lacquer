@@ -39,6 +39,7 @@ function play({ nail, magnets, polish = {}, startTime = 0, duration, dt = 0.05 }
   }
   const finish = computeFinish(grid, buildFaces([]), {
     director: flakes.director, order: flakes.order,
+    ...(polish.particle === 'flake' ? { plate: flakes.plate, biax: flakes.biax } : {}),
   });
   return { finish, flakes, grid };
 }
@@ -577,5 +578,63 @@ describe('the halo is a ring, and the standoff is what sizes it', () => {
         'start time changed the halo',
       ).toBeLessThan(1);
     }
+  });
+});
+
+describe('switching the bar 0/90: the flake shape is what makes the bead', () => {
+  // Ported from the CSCI 596 platelet spike, which ran the same protocol on
+  // the same solver's fields with RK4 and found a compact patch where the two
+  // seams cross (about 1.3% of the nail) for platelets and a band for rods.
+  const T = TECHNIQUES.switchBead;
+
+  /** Mirror-like fraction per texel, as the spike defined it. */
+  function flatness({ flakes, grid }, particle) {
+    const N = flakes.perTexel;
+    const out = new Float64Array(grid.count);
+    for (let i = 0; i < grid.count; i++) {
+      const nx = grid.normal[i * 3];
+      const ny = grid.normal[i * 3 + 1];
+      const nz = grid.normal[i * 3 + 2];
+      const nl = Math.hypot(nx, ny, nz);
+      let acc = 0;
+      for (let f = 0; f < N; f++) {
+        const q = (i * N + f) * 3;
+        const d = (flakes.dirs[q] * nx + flakes.dirs[q + 1] * ny + flakes.dirs[q + 2] * nz) / nl;
+        acc += particle === 'flake' ? d * d : 1 - d * d;
+      }
+      out[i] = acc / N;
+    }
+    return out;
+  }
+  const run = (particle) => play({
+    ...T.build(), polish: { ...T.polish, particle }, startTime: T.startTime,
+    duration: T.duration, dt: 0.05,
+  });
+  const flake = run('flake');
+  const rod = run('rod');
+  const area = (m) => m.reduce((a, v) => a + (v > 0.9 ? 1 : 0), 0) / m.length;
+
+  it('flakes make a compact bead, rods make a band', () => {
+    const af = area(flatness(flake, 'flake'));
+    const ar = area(flatness(rod, 'rod'));
+    expect(af).toBeGreaterThan(0.003);
+    expect(af).toBeLessThan(0.03);
+    expect(ar).toBeGreaterThan(0.1);
+  });
+
+  it('the bead sits at the centre, as a mirror facing out of the nail', () => {
+    const { grid, finish } = flake;
+    const ci = Math.floor(grid.nu / 2) * grid.nv + Math.floor(grid.nv / 2);
+    const n = [grid.normal[ci * 3], grid.normal[ci * 3 + 1], grid.normal[ci * 3 + 2]];
+    const nl = Math.hypot(...n);
+    const p = [finish.plate[ci * 3], finish.plate[ci * 3 + 1], finish.plate[ci * 3 + 2]];
+    expect(finish.biax[ci]).toBeGreaterThan(0.9);
+    expect((p[0] * n[0] + p[1] * n[1] + p[2] * n[2]) / nl).toBeGreaterThan(0.95);
+    // Rods report no plate at all.
+    expect(rod.finish.stats.meanBiax).toBe(0);
+  });
+
+  it('opens on the channel that shows it', () => {
+    expect(T.unwrapChannel).toBe('face-up');
   });
 });

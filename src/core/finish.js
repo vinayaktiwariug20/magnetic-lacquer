@@ -58,6 +58,10 @@ export const DEFAULT_FINISH = {
  *   params.director  Float32Array(3n) measured pile direction per texel
  *   params.order     Float32Array(n)  measured nematic order parameter
  *   params.conc      Float32Array(n)  transported concentration, 1 = as applied
+ *   params.plate     Float32Array(3n) flake mode: dominant plate normal
+ *   params.biax      Float32Array(n)  flake mode: 0 = ring of normals (reflects
+ *                    like a fibre along `director`), 1 = one shared normal
+ *                    (reflects like a mirror about `plate`)
  */
 /**
  * Sample B over every texel of a grid. Split out from computeFinish because
@@ -104,6 +108,12 @@ export function computeFinish(grid, faces, params = {}) {
   const signedTilt = new Float32Array(n); // + = leaning away from the medial line
   const conc = new Float32Array(n);
   const order = new Float32Array(n);
+  // Plate normal and biaxiality, oriented outward. Zero unless the dynamics
+  // ran in flake mode: the steady state under one held field is a ring of
+  // normals, which reflects exactly like the rod model's fibre.
+  const plate = new Float32Array(n * 3);
+  const biax = new Float32Array(n);
+  let biaxSum = 0;
 
   // Optional: drive concentration from the force on a particle, |grad(B^2)|,
   // rather than from |B| itself. Six extra samples per texel, hence opt-in.
@@ -186,6 +196,20 @@ export function computeFinish(grid, faces, params = {}) {
       c = [nrm[0], nrm[1], nrm[2]];
     }
     chain[i * 3] = c[0]; chain[i * 3 + 1] = c[1]; chain[i * 3 + 2] = c[2];
+
+    if (P.plate && P.biax) {
+      let px = P.plate[i * 3];
+      let py = P.plate[i * 3 + 1];
+      let pz = P.plate[i * 3 + 2];
+      const pl = Math.hypot(px, py, pz);
+      if (pl > 1e-9) {
+        px /= pl; py /= pl; pz /= pl;
+        if (px * nrm[0] + py * nrm[1] + pz * nrm[2] < 0) { px = -px; py = -py; pz = -pz; }
+        plate[i * 3] = px; plate[i * 3 + 1] = py; plate[i * 3 + 2] = pz;
+        biax[i] = Math.min(1, Math.max(0, P.biax[i]));
+        biaxSum += biax[i];
+      }
+    }
 
     const cosT = Math.min(1, Math.max(-1, dot(c, nrm)));
     const tDeg = (hasField || P.director) ? (Math.acos(cosT) * 180) / Math.PI : 0;
@@ -270,7 +294,7 @@ export function computeFinish(grid, faces, params = {}) {
   const chainSpread = (angSum / n) * 180 / Math.PI;
 
   return {
-    B, bmag, chain, tilt, signedTilt, conc, order,
+    B, bmag, chain, tilt, signedTilt, conc, order, plate, biax,
     stats: {
       centre: bmag[ci],
       min: bmin,
@@ -285,6 +309,7 @@ export function computeFinish(grid, faces, params = {}) {
       fanKind: fanKindOf(fanGradient),
       chainSpread,
       meanOrder: avg(order),
+      meanBiax: biaxSum / n,
       midMean: mean,
     },
   };

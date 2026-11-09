@@ -351,6 +351,36 @@ export const TECHNIQUES = {
     }),
   },
 
+  switchBead: {
+    label: 'Bead by switching: bar at 0°, then 90°, three times',
+    duration: 12,
+    startTime: 0,
+    polish: { kind: 'gel', particle: 'flake' },
+    note: 'The one technique where the SHAPE of the flake decides the result. '
+        + 'The bar is held for two seconds, turned a quarter turn about the '
+        + 'nail normal, held again, and so on for three cycles. A rod can only '
+        + 'point along the field, so every hold re-combs it completely and you '
+        + 'get the line of whichever bar came last. A platelet only has to put '
+        + 'the field somewhere in its FACE, so each hold leaves the face '
+        + 'holding onto the previous direction as well: the normals converge on '
+        + 'B0 x B90 and the pile lies flat and parallel only where the two '
+        + 'seams cross. That is a compact bright bead instead of a line. '
+        + 'Switch the particle shape under Polish properties to rod and run it '
+        + 'again to see the band. Ported from the CSCI 596 platelet spike, '
+        + 'which found the same thing with RK4 on the same fields. Gel, '
+        + 'because nothing here depends on lag - each hold finishes long '
+        + 'before the switch, and the bead is geometry, not timing.',
+    unwrapChannel: 'face-up',
+    build: () => ({
+      nail: standardNail(),
+      magnets: [0, 1, 2, 3, 4, 5].map((k) => barEnd({
+        name: `wand, bar end, ${k % 2 ? '90°' : '0°'} hold ${Math.floor(k / 2) + 1}`,
+        quaternion: quatFromAxisAngle([0, 0, 1], (k % 2) * Math.PI / 2),
+        active: [2 * k, 2 * k + 2],
+      })),
+    }),
+  },
+
   gelNoRush: {
     label: 'Gel: the same move with no clock running',
     duration: 20,
