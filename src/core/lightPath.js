@@ -97,3 +97,14 @@ export function stepLight(L, dt) {
   L.azimuth = lightParamAt(L, u);
   return L.azimuth;
 }
+
+/**
+ * Where a FIXED light sits: the same azimuth / height / distance convention as
+ * the main light's circle, without any path. Azimuth 0 is in front of the free
+ * edge, +/-pi behind the cuticle.
+ */
+export function fixedLightPosition(F, c) {
+  return lightPosition({
+    mode: 'orbit', distance: F.distance, height: F.height, aspect: 1, ellipseAngle: 0,
+  }, c, F.azimuth);
+}

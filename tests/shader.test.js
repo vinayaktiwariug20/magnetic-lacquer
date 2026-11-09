@@ -24,11 +24,15 @@ const THREE_BUILTIN_UNIFORMS = new Set([
 ]);
 const THREE_BUILTIN_ATTRIBUTES = new Set(['position', 'normal', 'uv', 'tangent', 'color']);
 
+// name -> type. Array uniforms (`uniform vec3 uLightPos[4];`) are recorded as
+// 'vec3[4]', so the type check below can insist on an array of that length.
 function declarations(source, keyword) {
-  const re = new RegExp(`^\\s*${keyword}\\s+(\\w+)\\s+(\\w+)\\s*;`, 'gm');
+  const re = new RegExp(
+    `^\\s*${keyword}\\s+(\\w+)\\s+(\\w+)\\s*(?:\\[\\s*(\\d+)\\s*\\])?\\s*;`, 'gm',
+  );
   const out = new Map();
   let m;
-  while ((m = re.exec(source)) !== null) out.set(m[2], m[1]);
+  while ((m = re.exec(source)) !== null) out.set(m[2], m[3] ? `${m[1]}[${m[3]}]` : m[1]);
   return out;
 }
 
@@ -69,18 +73,27 @@ describe('nail shader wiring', () => {
       ...declarations(vertSrc, 'uniform'),
       ...declarations(fragSrc, 'uniform'),
     ]);
-    for (const [name, type] of declared) {
+    for (const [name, declType] of declared) {
       if (THREE_BUILTIN_UNIFORMS.has(name)) continue;
-      const v = material.uniforms[name].value;
-      if (type === 'float' || type === 'int') {
-        expect(typeof v, `${name} is ${type}`).toBe('number');
-        if (type === 'int') expect(Number.isInteger(v), `${name} must be an integer`).toBe(true);
-      } else if (type === 'vec3') {
-        // three accepts Color or Vector3 for a vec3.
-        expect(typeof v === 'object' && v !== null, `${name} is vec3`).toBe(true);
-        const isVec = 'x' in v && 'y' in v && 'z' in v;
-        const isColor = 'r' in v && 'g' in v && 'b' in v;
-        expect(isVec || isColor, `${name} must be Vector3 or Color`).toBe(true);
+      const arr = declType.match(/^(\w+)\[(\d+)\]$/);
+      const type = arr ? arr[1] : declType;
+      const raw = material.uniforms[name].value;
+      if (arr) {
+        // A short JS array leaves the tail of the GLSL array at zero, silently.
+        expect(Array.isArray(raw), `${name} is an array uniform`).toBe(true);
+        expect(raw.length, `${name} needs ${arr[2]} elements`).toBe(Number(arr[2]));
+      }
+      for (const v of arr ? raw : [raw]) {
+        if (type === 'float' || type === 'int') {
+          expect(typeof v, `${name} is ${type}`).toBe('number');
+          if (type === 'int') expect(Number.isInteger(v), `${name} must be an integer`).toBe(true);
+        } else if (type === 'vec3') {
+          // three accepts Color or Vector3 for a vec3.
+          expect(typeof v === 'object' && v !== null, `${name} is vec3`).toBe(true);
+          const isVec = 'x' in v && 'y' in v && 'z' in v;
+          const isColor = 'r' in v && 'g' in v && 'b' in v;
+          expect(isVec || isColor, `${name} must be Vector3 or Color`).toBe(true);
+        }
       }
     }
   });
@@ -249,5 +262,28 @@ describe('the shell and the script agree on the DOM', () => {
         `the hint offers ${k} but keydown never handles it`,
       ).toBe(true);
     }
+  });
+});
+
+describe('named looks', async () => {
+  const { DEFAULT_LOOK, LOOK_PRESETS, lookFor } = await import('../src/ui/looks.js');
+
+  it('every look only sets knobs that exist, with sane values', () => {
+    for (const [key, p] of Object.entries(LOOK_PRESETS)) {
+      expect(p.label.length, key).toBeGreaterThan(4);
+      for (const [k, v] of Object.entries(p.values)) {
+        expect(DEFAULT_LOOK, `${key}.${k} is not a look knob`).toHaveProperty(k);
+        expect(typeof v).toBe(typeof DEFAULT_LOOK[k]);
+        if (typeof v === 'string') expect(v, `${key}.${k}`).toMatch(/^#[0-9a-f]{6}$/i);
+        else expect(Number.isFinite(v), `${key}.${k}`).toBe(true);
+      }
+    }
+  });
+
+  it('the stock look is the default, and sparkle and jelly start off', () => {
+    expect(lookFor('stock')).toEqual(DEFAULT_LOOK);
+    expect(DEFAULT_LOOK.sparkle).toBe(0);
+    expect(DEFAULT_LOOK.jelly).toBe(0);
+    expect(DEFAULT_LOOK.shift).toBe(0);
   });
 });

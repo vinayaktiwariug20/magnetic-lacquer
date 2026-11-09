@@ -22,7 +22,9 @@ import { computeFinish, sampleGrid, DEFAULT_FINISH } from '../core/finish.js';
 import { PRESETS, PRESET_KEYS } from '../core/presets.js';
 import { TECHNIQUES, TECHNIQUE_KEYS } from '../core/techniques.js';
 import { findSnap } from '../core/snap.js';
-import { lightPosition, lightParamAt, stepLight } from '../core/lightPath.js';
+import {
+  lightPosition, lightParamAt, stepLight, fixedLightPosition,
+} from '../core/lightPath.js';
 import {
   createFlakes, resetFlakes, stepFlakes, viscosityAt, alignTime, DEFAULT_POLISH,
   POLISH_PRESETS, POLISH_PRESET_KEYS,
@@ -31,7 +33,8 @@ import {
   posedMagnets, MOTION_KINDS, defaultMotion, unposeMagnet, nailFrame,
 } from '../core/motion.js';
 
-import { createNailMaterial, CHANNELS } from './nailMaterial.js';
+import { createNailMaterial, CHANNELS, MAX_LIGHTS } from './nailMaterial.js';
+import { lookFor, LOOK_PRESET_KEYS } from './looks.js';
 import {
   buildMagnetMesh, syncMagnetMesh, readMagnetMesh, buildFinger, setMagnetOpacity,
 } from './magnetView.js';
@@ -45,23 +48,15 @@ const state = {
   nail: null,
   magnets: [],
   finish: { ...DEFAULT_FINISH },
-  look: {
-    baseColor: '#121a2e',
-    sheenColor: '#bfd4ff',
-    flakeColor: '#2a3550',
-    sheenExp: 42,
-    sheenGain: 1.5,
-    coverPow: 2.2,
-    coverage: 0.95,
-    ambient: 0.10,
-    clearcoat: 0.35,
-    roughness: 0.16,
-    glitter: 0.22,
-    channel: 'shaded',
-  },
+  // The full set of appearance knobs lives in looks.js with the named looks.
+  look: { ...lookFor('stock'), channel: 'shaded' },
+  lookPreset: 'stock',
   light: {
     intensity: 1.0,
     color: '#ffffff',
+    // Physical size of the source, mm. 0 is a bulb (a pinpoint highlight);
+    // tens of mm is a softbox (a broad glow).
+    size: 0,
     distance: 62,
     height: 38,
     // Radians from the free edge (+Y). 0 = in front of the tip, +/-pi = behind
@@ -88,6 +83,8 @@ const state = {
     linearT: 0,     // manual position along the line, -1..1
     showPath: true,
   },
+  // Fixed lights on top of the main one, up to MAX_LIGHTS - 1 of them.
+  extraLights: [],
   view: {
     resU: 96,
     resV: 64,
@@ -737,6 +734,12 @@ function rebuildNailGeometry(res) {
   geo.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
   geo.setAttribute('aOrder', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
   geo.setAttribute('aBnorm', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
+  geo.setAttribute('aPlate', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
+  geo.setAttribute('aBiax', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
+  // T T^T of the chain, split diagonal / off-diagonal: sign-free, so it
+  // interpolates cleanly where the nematic chain direction flips sign.
+  geo.setAttribute('aChainDiag', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
+  geo.setAttribute('aChainOff', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
   geo.setIndex(new THREE.BufferAttribute(grid.index, 1));
 
   if (nailMesh) { scene.remove(nailMesh); nailMesh.geometry.dispose(); }
@@ -822,6 +825,11 @@ function syncFlakes() {
 
 let simDt = 0; // seconds of polish time to advance on the next solve
 
+// How long a steady-state nail is held in its field before "cure" sets it.
+// On fresh polish 1/k is under a second down to about 1 mT, so this is the
+// steady state everywhere the field means anything.
+const SETTLE_BEFORE_CURE = 30;
+
 function solve() {
   // While the clock runs the resolution stays put: dropping it mid-take would
   // throw away the ensembles and restart the coat halfway through a technique.
@@ -869,6 +877,10 @@ function solve() {
     params = {
       ...state.finish, field, director: flakes.director, order: flakes.order,
     };
+    if (state.polish.particle === 'flake') {
+      params.plate = flakes.plate;
+      params.biax = flakes.biax;
+    }
   }
   simDt = 0;
 
@@ -881,6 +893,17 @@ function solve() {
   g.attributes.aTilt.array.set(finish.tilt);
   g.attributes.aConc.array.set(finish.conc);
   g.attributes.aOrder.array.set(finish.order);
+  g.attributes.aPlate.array.set(finish.plate);
+  g.attributes.aBiax.array.set(finish.biax);
+  const cd = g.attributes.aChainDiag.array;
+  const co = g.attributes.aChainOff.array;
+  for (let i = 0; i < grid.count; i++) {
+    const x = finish.chain[i * 3];
+    const y = finish.chain[i * 3 + 1];
+    const z = finish.chain[i * 3 + 2];
+    cd[i * 3] = x * x; cd[i * 3 + 1] = y * y; cd[i * 3 + 2] = z * z;
+    co[i * 3] = x * y; co[i * 3 + 1] = x * z; co[i * 3 + 2] = y * z;
+  }
 
   const span = finish.stats.max - finish.stats.min;
   const bn = g.attributes.aBnorm.array;
@@ -888,7 +911,7 @@ function solve() {
     bn[i] = span > 1e-12 ? (finish.bmag[i] - finish.stats.min) / span : 0;
   }
 
-  for (const k of ['aChain', 'aTilt', 'aConc', 'aOrder', 'aBnorm']) {
+  for (const k of ['aChain', 'aTilt', 'aConc', 'aOrder', 'aBnorm', 'aPlate', 'aBiax', 'aChainDiag', 'aChainOff']) {
     g.attributes[k].needsUpdate = true;
   }
 
@@ -990,6 +1013,10 @@ function updateReadouts(ms, faces, posed = state.magnets) {
       ['pile response time', set ? '—' : `${tau < 1 ? `${(tau * 1000).toFixed(1)} ms` : `${tau.toFixed(2)} s`}`],
       ['regime', regimeOf(set ? Infinity : tau)],
     );
+    if (state.polish.particle === 'flake') {
+      rows.push(['mean biaxial order', `${s.meanBiax.toFixed(3)} (${
+        s.meanBiax < 0.15 ? 'fibre-like' : s.meanBiax < 0.5 ? 'mixed' : 'mirror-like'})`]);
+    }
   }
 
   // A tool inside the finger is not a rendering nuisance, it is an
@@ -1033,7 +1060,7 @@ function redrawUnwrapped() {
   }
   drawUnwrapped(unwrapCanvas, grid, finish, {
     channel: state.view.unwrapChannel,
-    lightPos: [lightGizmo.position.x, lightGizmo.position.y, lightGizmo.position.z],
+    lights: lightsForUnwrap(),
     viewPos: state.view.unwrapView === 'camera'
       ? [camera.position.x, camera.position.y, camera.position.z] : null,
     base: hexToLin(state.look.baseColor),
@@ -1045,6 +1072,10 @@ function redrawUnwrapped() {
     coverage: state.look.coverage,
     concStrength: state.finish.concStrength,
     ambient: state.look.ambient,
+    shiftColor: hexToLin(state.look.shiftColor),
+    shift: state.look.shift,
+    envRefl: state.look.envRefl,
+    jelly: state.look.jelly,
   });
   unwrapLabel.textContent = state.view.unwrapChannel !== 'shaded'
     ? `Channel: ${state.view.unwrapChannel}. Free edge at top.`
@@ -1072,7 +1103,78 @@ function updateLight(dt) {
 
   lightGizmo.position.set(x, y, z);
   keyLight.position.set(x, y, z);
-  nailMat.uniforms.uLightPos.value.set(x, y, z);
+  nailMat.uniforms.uLightPos.value[0].set(x, y, z);
+}
+
+// Markers for the fixed lights, one small sphere each, coloured like the light.
+const extraLightMeshes = [];
+let nextLightId = 1;
+
+function extraLightPos(F) {
+  return fixedLightPosition(F, nailCentre(state.nail).p);
+}
+
+/** Push the fixed lights into the shader and the scene. */
+function syncExtraLights() {
+  const u = nailMat.uniforms;
+  const n = Math.min(state.extraLights.length, MAX_LIGHTS - 1);
+  while (extraLightMeshes.length < n) {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(1.6, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    );
+    scene.add(m);
+    extraLightMeshes.push(m);
+  }
+  extraLightMeshes.forEach((m, k) => { m.visible = k < n; });
+  for (let k = 0; k < n; k++) {
+    const F = state.extraLights[k];
+    const [x, y, z] = extraLightPos(F);
+    u.uLightPos.value[k + 1].set(x, y, z);
+    u.uLightColor.value[k + 1].set(F.color).convertSRGBToLinear();
+    u.uLightIntensity.value[k + 1] = F.intensity;
+    u.uLightSize.value[k + 1] = F.size;
+    const mesh = extraLightMeshes[k];
+    mesh.position.set(x, y, z);
+    // A bigger source is drawn bigger, so a softbox reads as one.
+    mesh.scale.setScalar(Math.max(1, F.size / 6));
+    mesh.material.color.set(F.color);
+  }
+  u.uLightCount.value = 1 + n;
+}
+
+function addExtraLight() {
+  if (state.extraLights.length >= MAX_LIGHTS - 1) return;
+  // Opposite the main light by default, big and soft: the usual fill.
+  state.extraLights.push({
+    id: nextLightId++,
+    azimuth: -1.0, height: 40, distance: 50,
+    intensity: 0.8, color: '#ffffff', size: 30,
+  });
+  syncExtraLights();
+  rebuildGUI();
+  redrawUnwrapped();
+}
+
+function removeExtraLight(id) {
+  state.extraLights = state.extraLights.filter((F) => F.id !== id);
+  syncExtraLights();
+  rebuildGUI();
+  redrawUnwrapped();
+}
+
+/** All lights as the unwrapped view wants them: positions and linear colours. */
+function lightsForUnwrap() {
+  const out = [{
+    pos: [lightGizmo.position.x, lightGizmo.position.y, lightGizmo.position.z],
+    color: hexToLin(state.light.color),
+    intensity: state.light.intensity,
+    size: state.light.size,
+  }];
+  for (const F of state.extraLights.slice(0, MAX_LIGHTS - 1)) {
+    out.push({ pos: extraLightPos(F), color: hexToLin(F.color), intensity: F.intensity, size: F.size });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -1085,8 +1187,10 @@ function syncMaterial() {
   u.uBaseColor.value.set(k.baseColor).convertSRGBToLinear();
   u.uSheenColor.value.set(k.sheenColor).convertSRGBToLinear();
   u.uFlakeColor.value.set(k.flakeColor).convertSRGBToLinear();
-  u.uLightColor.value.set(state.light.color).convertSRGBToLinear();
-  u.uLightIntensity.value = state.light.intensity;
+  u.uLightColor.value[0].set(state.light.color).convertSRGBToLinear();
+  u.uLightIntensity.value[0] = state.light.intensity;
+  u.uLightSize.value[0] = state.light.size;
+  syncExtraLights();
   u.uSheenExp.value = k.sheenExp;
   u.uSheenGain.value = k.sheenGain;
   u.uCoverPow.value = k.coverPow;
@@ -1096,6 +1200,13 @@ function syncMaterial() {
   u.uClearcoat.value = k.clearcoat;
   u.uRoughness.value = k.roughness;
   u.uGlitter.value = k.glitter;
+  u.uShiftColor.value.set(k.shiftColor).convertSRGBToLinear();
+  u.uShift.value = k.shift;
+  u.uEnvRefl.value = k.envRefl;
+  u.uSparkle.value = k.sparkle;
+  u.uSparkleDensity.value = k.sparkleDensity;
+  u.uSparkleSpread.value = k.sparkleSpread;
+  u.uJelly.value = k.jelly;
   u.uChannel.value = Math.max(0, CHANNELS.indexOf(k.channel));
   keyLight.intensity = 1.6 * state.light.intensity;
 }
@@ -1242,6 +1353,20 @@ function rebuildGUI() {
       state.sim.running = false;
     },
     cure: () => {
+      // The steady state has no memory: it is recomputed every frame from
+      // whatever magnets exist, so curing it and then taking the tool away
+      // used to put the nail straight back to unmagnetised. Settle a real
+      // pile in the current field first and set THAT. The integrator is exact
+      // for any step, so one long step on fresh polish reaches the end state.
+      if (!state.sim.live) {
+        state.sim.live = true;
+        state.sim.running = false;
+        state.sim.t = 0;
+        flakes = null;
+        simDt = SETTLE_BEFORE_CURE;
+        solve();
+        rebuildGUI();
+      }
       // Gel sets the instant it goes under the lamp; lacquer has to be jumped
       // forward to where it would have set on its own.
       state.polish.cured = true;
@@ -1297,6 +1422,10 @@ function rebuildGUI() {
     .onChange(markCustom);
   fpp.add(state.polish, 'Bsat', 0.005, 0.4, 0.005).name('pigment saturates at (T)')
     .onChange(markCustom);
+  // Rod or platelet. Baked into what the ensemble's vectors MEAN (an axis or
+  // a face normal), so switching starts a fresh coat.
+  fpp.add(state.polish, 'particle', ['rod', 'flake']).name('particle shape')
+    .onChange(() => { flakes = null; restart(state.sim.startTime); markCustom(); });
   fpp.add(state.polish, 'kSpread', 0, 1.5, 0.05)
     .name('flake size spread (σ)')
     .onChange(() => { flakes = null; markCustom(); });
@@ -1313,9 +1442,25 @@ function rebuildGUI() {
 
   // --- look ---
   const fl = gui.addFolder('Appearance').open();
-  const look = () => { syncMaterial(); redrawUnwrapped(); };
+  const look = () => { state.lookPreset = 'custom'; syncMaterial(); redrawUnwrapped(); };
+  fl.add(state, 'lookPreset', ['custom', ...LOOK_PRESET_KEYS]).name('look')
+    .onChange((key) => {
+      if (key === 'custom') return;
+      // Keep the diagnostic channel: a look is colour, not what is displayed.
+      Object.assign(state.look, lookFor(key));
+      syncMaterial();
+      redrawUnwrapped();
+      rebuildGUI();
+    });
   fl.addColor(state.look, 'baseColor').name('base coat').onChange(look);
+  fl.add(state.look, 'jelly', 0, 1, 0.01).name('jelly (see-through base)').onChange(look);
   fl.addColor(state.look, 'sheenColor').name('sheen colour').onChange(look);
+  fl.addColor(state.look, 'shiftColor').name('sheen colour, grazing').onChange(look);
+  fl.add(state.look, 'shift', 0, 1, 0.01).name('colour shift').onChange(look);
+  fl.add(state.look, 'envRefl', 0, 2, 0.01).name('pile mirrors the room').onChange(look);
+  fl.add(state.look, 'sparkle', 0, 3, 0.05).name('sparkle').onChange(look);
+  fl.add(state.look, 'sparkleDensity', 4, 40, 1).name('sparkle cells per mm').onChange(look);
+  fl.add(state.look, 'sparkleSpread', 0, 1, 0.01).name('sparkle scatter').onChange(look);
   fl.addColor(state.look, 'flakeColor').name('flake body').onChange(look);
   fl.add(state.look, 'sheenExp', 4, 200, 1).name('sheen sharpness').onChange(look);
   fl.add(state.look, 'sheenGain', 0, 5, 0.05).name('sheen gain').onChange(look);
@@ -1357,6 +1502,25 @@ function rebuildGUI() {
   fli.add(state.light, 'distance', 0, 160, 1).name('distance (mm)');
   fli.add(state.light, 'intensity', 0, 3, 0.05).name('intensity').onChange(syncMaterial);
   fli.addColor(state.light, 'color').name('colour').onChange(syncMaterial);
+  fli.add(state.light, 'size', 0, 120, 1).name('size (mm)  0=bulb').onChange(syncMaterial);
+
+  // Fixed lights: a softbox, a window, a desk lamp. They stay where they are
+  // put while the main light runs its path.
+  const fx = gui.addFolder('More lights').open(state.extraLights.length > 0);
+  const relit = () => { syncMaterial(); redrawUnwrapped(); };
+  if (state.extraLights.length < MAX_LIGHTS - 1) {
+    fx.add({ add: addExtraLight }, 'add').name(`+ add light (up to ${MAX_LIGHTS - 1})`);
+  }
+  state.extraLights.forEach((F, k) => {
+    const f = fx.addFolder(`light ${k + 2}`);
+    f.add(F, 'azimuth', -Math.PI, Math.PI, 0.01).name('azimuth  0=free edge').onChange(relit);
+    f.add(F, 'height', -90, 160, 1).name('height (mm)').onChange(relit);
+    f.add(F, 'distance', 0, 200, 1).name('distance (mm)').onChange(relit);
+    f.add(F, 'intensity', 0, 3, 0.05).name('intensity').onChange(relit);
+    f.addColor(F, 'color').name('colour').onChange(relit);
+    f.add(F, 'size', 0, 200, 1).name('size (mm)  0=bulb').onChange(relit);
+    f.add({ rm: () => removeExtraLight(F.id) }, 'rm').name('remove this light');
+  });
 
   // --- view ---
   const fv = gui.addFolder('View').open(false);
@@ -1411,6 +1575,12 @@ const CONTROL_HELP = {
     + 'turning and the finish is frozen. This is what ends the working window.',
   'pigment susceptibility': 'Magnetic susceptibility of the flakes. Higher = they feel the field more strongly and turn faster.',
   'pigment saturates at (T)': 'Field strength above which a flake is fully magnetised and stronger field buys nothing more.',
+  'particle shape':
+    'rod: each flake is one axis that lines up WITH the field. flake: each is '
+    + 'a platelet whose face turns to CONTAIN the field. Identical under a tool '
+    + 'held still; they part ways when the field direction changes - turn a '
+    + 'bar 90 degrees between holds and flakes make a bead where rods make the '
+    + 'last line. Only matters with the clock running.',
   'flake size spread (σ)':
     'Spread of turning rates across the flakes in one texel. This is '
     + 'load-bearing: with zero spread every flake tracks the tool in lockstep '
@@ -1418,6 +1588,33 @@ const CONTROL_HELP = {
   'flakes per texel': 'Ensemble size behind each surface point. Higher is smoother and slower.',
   'sheen sharpness': 'Angular tightness of the sheen lobe. Higher = a narrower, harder line.',
   'sheen gain': 'Brightness multiplier on the sheen only, leaving the base coat alone.',
+  'sheen colour, grazing':
+    'Duochrome / multichrome pigment: the colour the sheen turns as the light '
+    + 'hits the flakes more obliquely. Set colour shift above 0 to use it.',
+  'colour shift':
+    'How far the sheen moves toward the grazing colour. 0 = one colour '
+    + '(ordinary pigment), 1 = full duochrome. Interference flakes reflect a '
+    + 'band that shifts with angle, so the line reads as one colour face on '
+    + 'and the other off to the side.',
+  'pile mirrors the room':
+    'The aligned pile reflects the surroundings, not just the lamp, which is '
+    + 'why a line still shows in soft indirect light. 0 = black except where '
+    + 'the flakes catch the lamp itself.',
+  'size (mm)  0=bulb':
+    'How big the light source is. 0 is a bare bulb and makes a pinpoint '
+    + 'highlight; tens of mm is a softbox, which spreads the line into the '
+    + 'broad glow most product photos show.',
+  'look': 'Named colour schemes. Changes how the pile is drawn, never where it points.',
+  'jelly (see-through base)':
+    'Treats the base coat as a tinted, see-through jelly instead of paint: '
+    + 'deeper and more saturated toward the edges, where you look through '
+    + 'more of it. 0 = opaque.',
+  'sparkle':
+    'Pinpoint glints from single flakes near the surface. They stay fixed on '
+    + 'the nail, flash as the light moves, and crowd onto the line because '
+    + 'that is where the pile reflects toward you.',
+  'sparkle cells per mm': 'How fine the glints are. Real magnetic pigment is 10-60 um across.',
+  'sparkle scatter': 'How far a single flake strays from the pile direction. Higher = glints spread further off the line.',
   'pile coverage': 'How much of the surface the flake layer hides. Lower lets the base coat read through.',
   'show-through falloff': 'How quickly the base coat is hidden as pile density rises.',
   'unaligned glitter': 'Sparkle from flakes that never aligned. Independent of the pile direction.',

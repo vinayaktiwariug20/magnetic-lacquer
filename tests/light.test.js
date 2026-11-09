@@ -251,3 +251,22 @@ describe('the arc paths are ellipses', () => {
     }
   });
 });
+
+describe('fixed lights', async () => {
+  const { fixedLightPosition } = await import('../src/core/lightPath.js');
+  const C = [0, 0, 0];
+
+  it('use the main light\'s azimuth convention: 0 in front of the free edge', () => {
+    const F = { azimuth: 0, height: 30, distance: 50 };
+    const p = fixedLightPosition(F, C);
+    expect(p[1]).toBeCloseTo(50, 9);
+    expect(p[0]).toBeCloseTo(0, 9);
+    expect(p[2]).toBeCloseTo(30, 9);
+    expect(fixedLightPosition({ ...F, azimuth: Math.PI / 2 }, C)[0]).toBeCloseTo(50, 9);
+  });
+
+  it('distance 0 puts the light directly overhead', () => {
+    const p = fixedLightPosition({ azimuth: 1.1, height: 40, distance: 0 }, C);
+    expect(Math.hypot(p[0], p[1])).toBeCloseTo(0, 9);
+  });
+});
