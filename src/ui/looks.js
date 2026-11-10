@@ -4,6 +4,11 @@
 // is DRAWN and nothing about where it points, so a look can be swapped
 // mid-technique without restarting anything.
 //
+// A look may also carry `lighting`: the main light's size and any fixed
+// lights, for looks that only read right under a particular setup (a duochrome
+// needs a big soft source to show both colours). Looks without it leave the
+// lights alone.
+//
 // `stock` is the app's own default and the one every README screenshot was
 // taken with; it leaves the room reflection off, because a smooth sky over
 // every ordered texel washes a crisp line out into a band. The others were tuned
@@ -25,6 +30,7 @@ export const DEFAULT_LOOK = {
   // toward it the sheen goes. 0 = a single-colour pigment.
   shiftColor: '#ff6fb5',
   shift: 0,
+  shiftAngle: 50,       // degrees of tilt at which the shift is complete
   // How strongly the aligned pile mirrors the room, not just the lamp.
   envRefl: 0,
   // Individual glints from single flakes. 0 = off.
@@ -63,7 +69,7 @@ export const LOOK_PRESETS = {
       roughness: 0.08,
       glitter: 0.35,
       envRefl: 0.9,
-      sparkle: 1.4,
+      sparkle: 1.2,
       sparkleSpread: 0.55,
       jelly: 0.3,
     },
@@ -78,6 +84,11 @@ export const LOOK_PRESETS = {
       sheenColor: '#20e0b0',
       shiftColor: '#e030d0',
       shift: 1,
+      // Wide: the line stays green across its width, and magenta shows where
+      // the nail itself curves away from the eye (the side wall seen at a
+      // slant), which is where photos of this kind of polish put it. A narrow
+      // angle split the line itself into two colours, which they do not show.
+      shiftAngle: 45,
       // A broad bloom, not a stripe: the photos show the line filling much of
       // the nail.
       sheenExp: 10,
@@ -92,6 +103,47 @@ export const LOOK_PRESETS = {
       envRefl: 1.3,
       sparkle: 1,
     },
+    // From the best render in the session that tuned it: a softbox for the
+    // main light, and a soft fill behind and to the side that the tilted
+    // flakes on the rims reflect, which is where the magenta comes from.
+    lighting: {
+      main: { size: 63 },
+      extra: [
+        { azimuth: -2.09, height: 40, distance: 50, intensity: 0.8, color: '#ffffff', size: 30 },
+      ],
+    },
+  },
+  indigoBluePurple: {
+    label: 'Indigo jelly, blue-to-purple duochrome',
+    // Deep indigo base packed with fine glitter; the line is blue on the side
+    // whose flakes face the eye and purple on the side tilted away, equally
+    // bright. Seen at a slant that is a side-to-side split, as in the photos.
+    values: {
+      baseColor: '#2a1c70',
+      flakeColor: '#1c1450',
+      sheenColor: '#4f6bff',
+      shiftColor: '#b83cff',
+      shift: 1,
+      shiftAngle: 20,
+      sheenExp: 12,
+      sheenGain: 1.2,
+      coverage: 0.85,
+      ambient: 0.12,
+      clearcoat: 0.7,
+      roughness: 0.06,
+      glitter: 0.3,
+      envRefl: 1.1,
+      sparkle: 1.3,
+      sparkleDensity: 22,
+      sparkleSpread: 0.45,
+      jelly: 0.3,
+    },
+    lighting: {
+      main: { size: 63 },
+      extra: [
+        { azimuth: -2.09, height: 40, distance: 50, intensity: 1, color: '#ffffff', size: 30 },
+      ],
+    },
   },
   galaxy: {
     label: 'Black galaxy, blue-to-pink shift',
@@ -105,7 +157,7 @@ export const LOOK_PRESETS = {
       clearcoat: 0.5,
       roughness: 0.1,
       glitter: 0.3,
-      sparkle: 1.2,
+      sparkle: 1.5,
       sparkleDensity: 18,
     },
   },

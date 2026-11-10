@@ -280,6 +280,27 @@ describe('named looks', async () => {
     }
   });
 
+  it('a look\'s own lighting is well formed and fits the shader', async () => {
+    const { MAX_LIGHTS } = await import('../src/ui/nailMaterial.js');
+    for (const [key, p] of Object.entries(LOOK_PRESETS)) {
+      if (!p.lighting) continue;
+      const { main, extra = [] } = p.lighting;
+      if (main) {
+        for (const k of Object.keys(main)) {
+          expect(['size', 'intensity', 'color'], `${key}.lighting.main.${k}`).toContain(k);
+        }
+      }
+      expect(extra.length, `${key} has too many lights`).toBeLessThan(MAX_LIGHTS);
+      for (const F of extra) {
+        for (const k of ['azimuth', 'height', 'distance', 'intensity', 'size']) {
+          expect(Number.isFinite(F[k]), `${key} light ${k}`).toBe(true);
+        }
+        expect(F.color).toMatch(/^#[0-9a-f]{6}$/i);
+      }
+    }
+    expect(LOOK_PRESETS.stock.lighting).toBeUndefined();
+  });
+
   it('the stock look is the default, and sparkle and jelly start off', () => {
     expect(lookFor('stock')).toEqual(DEFAULT_LOOK);
     expect(DEFAULT_LOOK.sparkle).toBe(0);

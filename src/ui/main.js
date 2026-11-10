@@ -34,7 +34,7 @@ import {
 } from '../core/motion.js';
 
 import { createNailMaterial, CHANNELS, MAX_LIGHTS } from './nailMaterial.js';
-import { lookFor, LOOK_PRESET_KEYS } from './looks.js';
+import { lookFor, LOOK_PRESETS, LOOK_PRESET_KEYS } from './looks.js';
 import {
   buildMagnetMesh, syncMagnetMesh, readMagnetMesh, buildFinger, setMagnetOpacity,
 } from './magnetView.js';
@@ -1074,6 +1074,7 @@ function redrawUnwrapped() {
     ambient: state.look.ambient,
     shiftColor: hexToLin(state.look.shiftColor),
     shift: state.look.shift,
+    shiftAngle: state.look.shiftAngle,
     envRefl: state.look.envRefl,
     jelly: state.look.jelly,
   });
@@ -1143,6 +1144,21 @@ function syncExtraLights() {
   u.uLightCount.value = 1 + n;
 }
 
+/**
+ * A look's own lighting, if it has any: the main light's size and the fixed
+ * lights. The main light's path is left alone - that is how you are looking
+ * at the nail, not what the look is.
+ */
+function applyLookLighting(L) {
+  if (!L) return;
+  if (L.main) Object.assign(state.light, L.main);
+  if (L.extra) {
+    state.extraLights = L.extra.slice(0, MAX_LIGHTS - 1)
+      .map((F) => ({ ...F, id: nextLightId++ }));
+  }
+  syncExtraLights();
+}
+
 function addExtraLight() {
   if (state.extraLights.length >= MAX_LIGHTS - 1) return;
   // Opposite the main light by default, big and soft: the usual fill.
@@ -1202,6 +1218,7 @@ function syncMaterial() {
   u.uGlitter.value = k.glitter;
   u.uShiftColor.value.set(k.shiftColor).convertSRGBToLinear();
   u.uShift.value = k.shift;
+  u.uShiftEnd.value = 1 - Math.cos((Math.max(1, k.shiftAngle) * Math.PI) / 180);
   u.uEnvRefl.value = k.envRefl;
   u.uSparkle.value = k.sparkle;
   u.uSparkleDensity.value = k.sparkleDensity;
@@ -1448,6 +1465,7 @@ function rebuildGUI() {
       if (key === 'custom') return;
       // Keep the diagnostic channel: a look is colour, not what is displayed.
       Object.assign(state.look, lookFor(key));
+      applyLookLighting(LOOK_PRESETS[key].lighting);
       syncMaterial();
       redrawUnwrapped();
       rebuildGUI();
@@ -1457,6 +1475,7 @@ function rebuildGUI() {
   fl.addColor(state.look, 'sheenColor').name('sheen colour').onChange(look);
   fl.addColor(state.look, 'shiftColor').name('sheen colour, grazing').onChange(look);
   fl.add(state.look, 'shift', 0, 1, 0.01).name('colour shift').onChange(look);
+  fl.add(state.look, 'shiftAngle', 5, 80, 1).name('shift complete at (deg)').onChange(look);
   fl.add(state.look, 'envRefl', 0, 2, 0.01).name('pile mirrors the room').onChange(look);
   fl.add(state.look, 'sparkle', 0, 3, 0.05).name('sparkle').onChange(look);
   fl.add(state.look, 'sparkleDensity', 4, 40, 1).name('sparkle cells per mm').onChange(look);
@@ -1591,6 +1610,11 @@ const CONTROL_HELP = {
   'sheen colour, grazing':
     'Duochrome / multichrome pigment: the colour the sheen turns as the light '
     + 'hits the flakes more obliquely. Set colour shift above 0 to use it.',
+  'shift complete at (deg)':
+    'How far a flake has to tilt away from facing you before it shows the '
+    + 'second colour fully. Real duochromes shift within about 20 degrees, so '
+    + 'both colours share the bright part of the line; wide settings push the '
+    + 'second colour out to where the line has already faded.',
   'colour shift':
     'How far the sheen moves toward the grazing colour. 0 = one colour '
     + '(ordinary pigment), 1 = full duochrome. Interference flakes reflect a '

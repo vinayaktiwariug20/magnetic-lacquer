@@ -381,6 +381,37 @@ export const TECHNIQUES = {
     }),
   },
 
+  opposingCorners: {
+    label: 'Round end on opposite corners, alternated (flakes)',
+    duration: 18,
+    startTime: 0,
+    polish: { kind: 'gel', particle: 'flake' },
+    unwrapChannel: 'tilt',
+    note: 'How the soft diagonal gradient on duochrome nails is usually made: '
+        + 'the round end at one corner, then the opposite one, said to "push '
+        + 'the particles to the centre" and to give a hybrid of cat eye and '
+        + 'velvet. Nothing is pushed; this is the flake shape at work. A rod '
+        + 'only remembers the last field, so with rods the second corner '
+        + 're-combs the whole nail into one flat, uniform sheet (switch '
+        + 'particle shape to rod to see it). A platelet only has to hold the '
+        + 'field in its face, so alternating the corners leaves each face '
+        + 'holding both directions, the same mechanism as the 0/90 bead. '
+        + 'Measured: rods end 79% flat and face-up, a featureless sheet; '
+        + 'flakes alternated three times end 47% flat, in bands between the '
+        + 'two corners with the tilt turning gradually across them, which a '
+        + 'duochrome shows as a gradient. The exact band shape depends on how '
+        + 'the magnet is held, which here is a guess: 4 mm above each corner, '
+        + 'pointing down, 3 s a time.',
+    build: () => ({
+      nail: standardNail(),
+      magnets: [0, 1, 2, 3, 4, 5].map((k) => roundEnd({
+        name: `wand, round end, ${k % 2 ? 'opposite' : 'first'} corner ${Math.floor(k / 2) + 1}`,
+        position: k % 2 ? [4, -5, 4] : [-4, 5, 4],
+        active: [3 * k, 3 * k + 3],
+      })),
+    }),
+  },
+
   gelNoRush: {
     label: 'Gel: the same move with no clock running',
     duration: 20,

@@ -134,6 +134,7 @@ uniform float uRoughness;
 uniform float uGlitter;
 uniform vec3 uShiftColor;
 uniform float uShift;
+uniform float uShiftEnd;
 uniform float uEnvRefl;
 uniform float uSparkle;
 uniform float uSparkleDensity;
@@ -170,10 +171,12 @@ vec3 ramp(float t) {
 // Sheen colour for a reflection whose incidence on the flake face has cosine
 // cosInc: the face-on colour near normal incidence, the shifted one grazing.
 vec3 shiftTint(float cosInc) {
-  // Complete by about 50 degrees of incidence: a line seen near the mirror
-  // angle stays the face-on colour, while room light reaching the flanks at
-  // steep angles turns to the shifted one, as in photos of real shifters.
-  float t = uShift * smoothstep(0.0, 0.35, 1.0 - clamp(cosInc, 0.0, 1.0));
+  // uShiftEnd = 1 - cos(the angle at which the shift is complete). Wide (50
+  // degrees) and the second colour only appears where the flakes are tilted
+  // so far that they barely reflect toward the eye: dim rims. A real
+  // duochrome shifts within ~20 degrees, so BOTH colours sit inside the bright
+  // part of the line, equally lit.
+  float t = uShift * smoothstep(0.0, uShiftEnd, 1.0 - clamp(cosInc, 0.0, 1.0));
   return mix(uSheenColor, uShiftColor, t);
 }
 
@@ -285,7 +288,11 @@ void main() {
 
     // Glints.
     float glint = pow(abs(dot(gN, H)), 1.0 / (1.0 / 600.0 + 0.125 * a2));
-    lit += glintTint * Lc * glint * sparkleVis * cg * 6.0;
+    // Peak 1.5x the light at sparkle 1. Much brighter and the ACES curve
+    // bleaches every glint to white, which is what the slider used to do
+    // above about 0.2: a coloured glint has to stay inside the curve's
+    // shoulder to keep its colour.
+    lit += glintTint * Lc * glint * sparkleVis * cg * 1.5;
 
     // Where the field is too weak to align anything, the flakes stay random
     // and scatter into a dull isotropic glitter instead of a directional sheen.
@@ -380,6 +387,7 @@ export function createNailMaterial() {
       uGlitter: { value: 0.22 },
       uShiftColor: { value: new THREE.Color(0xff6fb5) },
       uShift: { value: 0 },
+      uShiftEnd: { value: 1 - Math.cos(50 * Math.PI / 180) },
       uEnvRefl: { value: 0 },
       uSparkle: { value: 0 },
       uSparkleDensity: { value: 14 },

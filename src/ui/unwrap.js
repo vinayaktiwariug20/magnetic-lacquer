@@ -159,7 +159,8 @@ function envAt(rz) {
 function shiftTint(o, cosInc) {
   const sheen = o.sheen;
   const shift = o.shiftColor ?? sheen;
-  const x = Math.min(1, Math.max(0, (1 - Math.min(1, Math.max(0, cosInc))) / 0.35));
+  const end = 1 - Math.cos(((o.shiftAngle ?? 50) * Math.PI) / 180);
+  const x = Math.min(1, Math.max(0, (1 - Math.min(1, Math.max(0, cosInc))) / end));
   const t = (o.shift ?? 0) * x * x * (3 - 2 * x);
   return [0, 1, 2].map((k) => sheen[k] + (shift[k] - sheen[k]) * t);
 }
