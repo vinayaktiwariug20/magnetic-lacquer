@@ -15,7 +15,7 @@ import { createMagnet } from '../src/core/magnet.js';
 import { createNail, buildNailGrid, fingerClearance } from '../src/core/nail.js';
 import { buildFaces } from '../src/core/field.js';
 import { computeFinish, sampleGrid } from '../src/core/finish.js';
-import { createFlakes, stepFlakes, viscosityAt } from '../src/core/dynamics.js';
+import { createFlakes, stepFlakes, viscosityAt, displayReduce } from '../src/core/dynamics.js';
 import { TECHNIQUES, TECHNIQUE_KEYS } from '../src/core/techniques.js';
 import { PRESETS, PRESET_KEYS } from '../src/core/presets.js';
 import { quatFromAxisAngle } from '../src/core/vec.js';
@@ -636,5 +636,61 @@ describe('switching the bar 0/90: the flake shape is what makes the bead', () =>
 
   it('opens on the channel that shows it', () => {
     expect(T.unwrapChannel).toBe('face-up');
+  });
+});
+
+describe('the opposite-corners scene renders without speckle', () => {
+  it('averaging over a patch takes the speckle out of the highlight', () => {
+    // The highlight is sharp, so texel-to-texel differences in the flakes come
+    // out as speckle. Speckle = how far each texel's highlight sits from the
+    // mean of its four neighbours, relative to the mean highlight. Measured
+    // when this was added: 0.238 raw, 0.157 averaged, at this grid.
+    const T = TECHNIQUES.opposingCorners;
+    const { flakes, grid } = play({
+      ...T.build(), polish: T.polish, startTime: T.startTime, duration: T.duration, dt: 0.05,
+    });
+    const e = 26;
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const highlight = (st) => {
+      const f = computeFinish(grid, buildFaces([]), st);
+      const out = new Float64Array(grid.count);
+      for (let i = 0; i < grid.count; i++) {
+        const nv = [grid.normal[i * 3], grid.normal[i * 3 + 1], grid.normal[i * 3 + 2]];
+        const nl = Math.hypot(...nv);
+        const N = nv.map((x) => x / nl);
+        const tilt = (a, ax) => {
+          const c = Math.cos(a); const s = Math.sin(a);
+          const t = ax === 'x' ? [1, 0, 0] : [0, 1, 0];
+          return N.map((x, k) => c * x + s * t[k]);
+        };
+        const L = tilt(0.7, 'x'); const V = tilt(-0.17, 'y');
+        const Hr = L.map((x, k) => x + V[k]); const hl = Math.hypot(...Hr); const H = Hr.map((x) => x / hl);
+        const t = [f.chain[i * 3], f.chain[i * 3 + 1], f.chain[i * 3 + 2]];
+        const cTL = dot(t, L); const cTV = dot(t, V);
+        const kk = Math.max(0, Math.sqrt(Math.max(0, 1 - cTL * cTL)) * Math.sqrt(Math.max(0, 1 - cTV * cTV)) - cTL * cTV);
+        const p = [f.plate[i * 3], f.plate[i * 3 + 1], f.plate[i * 3 + 2]];
+        const bi = f.biax[i];
+        out[i] = f.order[i] * ((1 - bi) * kk ** e + bi * Math.abs(dot(p, H)) ** (1 / (1 / (4 * e) + 0.25 * (1 - bi))));
+      }
+      return out;
+    };
+    const speckle = (v) => {
+      let sp = 0; let n = 0; let mean = 0;
+      for (let i = 0; i < grid.count; i++) mean += v[i];
+      mean /= grid.count;
+      for (let iu = 1; iu < grid.nu - 1; iu++) {
+        for (let iv = 1; iv < grid.nv - 1; iv++) {
+          const i = iu * grid.nv + iv;
+          sp += Math.abs(v[i] - (v[i - 1] + v[i + 1] + v[i - grid.nv] + v[i + grid.nv]) / 4); n++;
+        }
+      }
+      return sp / n / mean;
+    };
+    const raw = speckle(highlight({
+      director: flakes.director, order: flakes.order, plate: flakes.plate, biax: flakes.biax,
+    }));
+    const d = displayReduce(flakes, grid, 'flake');
+    const shown = speckle(highlight({ director: d.director, order: d.order, plate: d.plate, biax: d.biax }));
+    expect(shown).toBeLessThan(0.75 * raw);
   });
 });

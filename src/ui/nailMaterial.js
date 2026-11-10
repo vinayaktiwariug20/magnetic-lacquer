@@ -79,7 +79,8 @@ attribute float aTilt;
 attribute float aConc;
 attribute float aOrder;
 attribute float aBnorm;
-attribute vec3 aPlate;
+attribute vec3 aPlateDiag;
+attribute vec3 aPlateOff;
 attribute vec3 aChainDiag;
 attribute vec3 aChainOff;
 attribute float aBiax;
@@ -91,7 +92,8 @@ varying float vTilt;
 varying float vConc;
 varying float vOrder;
 varying float vBnorm;
-varying vec3 vPlate;
+varying vec3 vPlateDiag;
+varying vec3 vPlateOff;
 varying float vBiax;
 varying vec3 vChainDiag;
 varying vec3 vChainOff;
@@ -106,7 +108,8 @@ void main() {
   vConc = aConc;
   vOrder = aOrder;
   vBnorm = aBnorm;
-  vPlate = aPlate;
+  vPlateDiag = aPlateDiag;
+  vPlateOff = aPlateOff;
   vChainDiag = aChainDiag;
   vChainOff = aChainOff;
   vBiax = aBiax;
@@ -149,7 +152,8 @@ varying float vTilt;
 varying float vConc;
 varying float vOrder;
 varying float vBnorm;
-varying vec3 vPlate;
+varying vec3 vPlateDiag;
+varying vec3 vPlateOff;
 varying float vBiax;
 varying vec3 vChainDiag;
 varying vec3 vChainOff;
@@ -218,8 +222,18 @@ void main() {
   // --- Everything that depends on the eye but not on any light -------------
   float cosTV = dot(T, V);
   float sinTV = sqrt(max(0.0, 1.0 - cosTV * cosTV));
-  float pLen = length(vPlate);
-  vec3 Pn = pLen > 1e-6 ? vPlate / pLen : N;
+  // The plate normal has no front or back either, and where a plate stands
+  // edge-on its outward-oriented sign flips between neighbours: interpolating
+  // it drew short texel-aligned ticks. Same cure as T: interpolate P P^T.
+  vec3 pc0 = vec3(vPlateDiag.x, vPlateOff.x, vPlateOff.y);
+  vec3 pc1 = vec3(vPlateOff.x, vPlateDiag.y, vPlateOff.z);
+  vec3 pc2 = vec3(vPlateOff.y, vPlateOff.z, vPlateDiag.z);
+  vec3 pp = vPlateDiag.x > vPlateDiag.y
+    ? (vPlateDiag.x > vPlateDiag.z ? pc0 : pc2)
+    : (vPlateDiag.y > vPlateDiag.z ? pc1 : pc2);
+  pp = vec3(dot(pc0, pp), dot(pc1, pp), dot(pc2, pp));
+  pp = vec3(dot(pc0, pp), dot(pc1, pp), dot(pc2, pp));
+  vec3 Pn = length(pp) > 1e-8 ? normalize(pp) : N;
   float plateSpread = 0.5 * (1.0 - vBiax);
   vec3 sheenTint = mix(shiftTint(sinTV), shiftTint(abs(dot(V, Pn))), vBiax);
 

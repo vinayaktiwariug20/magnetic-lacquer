@@ -26,7 +26,7 @@ import {
   lightPosition, lightParamAt, stepLight, fixedLightPosition,
 } from '../core/lightPath.js';
 import {
-  createFlakes, resetFlakes, stepFlakes, viscosityAt, alignTime, DEFAULT_POLISH,
+  createFlakes, resetFlakes, stepFlakes, displayReduce, viscosityAt, alignTime, DEFAULT_POLISH,
   POLISH_PRESETS, POLISH_PRESET_KEYS,
 } from '../core/dynamics.js';
 import {
@@ -734,7 +734,9 @@ function rebuildNailGeometry(res) {
   geo.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
   geo.setAttribute('aOrder', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
   geo.setAttribute('aBnorm', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
-  geo.setAttribute('aPlate', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
+  // P P^T of the plate normal, for the same reason as the chain below.
+  geo.setAttribute('aPlateDiag', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
+  geo.setAttribute('aPlateOff', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
   geo.setAttribute('aBiax', new THREE.BufferAttribute(new Float32Array(grid.count), 1));
   // T T^T of the chain, split diagonal / off-diagonal: sign-free, so it
   // interpolates cleanly where the nematic chain direction flips sign.
@@ -874,12 +876,16 @@ function solve() {
     const field = sampleGrid(grid, faces);
     flakes.t = state.sim.t;
     stepFlakes(flakes, grid, field.B, field.bmag, state.polish, simDt);
+    // Shade the pile as the eye sees it, averaged over a small patch, rather
+    // than texel by texel; the simulation keeps its raw state. See
+    // displayReduce for why.
+    const disp = displayReduce(flakes, grid, state.polish.particle);
     params = {
-      ...state.finish, field, director: flakes.director, order: flakes.order,
+      ...state.finish, field, director: disp.director, order: disp.order,
     };
     if (state.polish.particle === 'flake') {
-      params.plate = flakes.plate;
-      params.biax = flakes.biax;
+      params.plate = disp.plate;
+      params.biax = disp.biax;
     }
   }
   simDt = 0;
@@ -893,7 +899,15 @@ function solve() {
   g.attributes.aTilt.array.set(finish.tilt);
   g.attributes.aConc.array.set(finish.conc);
   g.attributes.aOrder.array.set(finish.order);
-  g.attributes.aPlate.array.set(finish.plate);
+  const pd = g.attributes.aPlateDiag.array;
+  const po = g.attributes.aPlateOff.array;
+  for (let i = 0; i < grid.count; i++) {
+    const x = finish.plate[i * 3];
+    const y = finish.plate[i * 3 + 1];
+    const z = finish.plate[i * 3 + 2];
+    pd[i * 3] = x * x; pd[i * 3 + 1] = y * y; pd[i * 3 + 2] = z * z;
+    po[i * 3] = x * y; po[i * 3 + 1] = x * z; po[i * 3 + 2] = y * z;
+  }
   g.attributes.aBiax.array.set(finish.biax);
   const cd = g.attributes.aChainDiag.array;
   const co = g.attributes.aChainOff.array;
@@ -911,7 +925,7 @@ function solve() {
     bn[i] = span > 1e-12 ? (finish.bmag[i] - finish.stats.min) / span : 0;
   }
 
-  for (const k of ['aChain', 'aTilt', 'aConc', 'aOrder', 'aBnorm', 'aPlate', 'aBiax', 'aChainDiag', 'aChainOff']) {
+  for (const k of ['aChain', 'aTilt', 'aConc', 'aOrder', 'aBnorm', 'aPlateDiag', 'aPlateOff', 'aBiax', 'aChainDiag', 'aChainOff']) {
     g.attributes[k].needsUpdate = true;
   }
 

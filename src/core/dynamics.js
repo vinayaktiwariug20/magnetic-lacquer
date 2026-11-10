@@ -740,6 +740,156 @@ function reducePlates(flakes, i, N) {
 }
 
 // ---------------------------------------------------------------------------
+// What the eye sees: the pile averaged over a little patch of nail
+// ---------------------------------------------------------------------------
+
+/**
+ * Reduce the ensembles for DISPLAY, after averaging each texel's second
+ * moment <n n^T> with its eight neighbours.
+ *
+ * Why: the highlight is sharp, so a texel whose flakes sit a degree or two
+ * differently from its neighbour's comes out much brighter or dimmer, and
+ * each texel is its own independent sample. A real nail cannot do that - every
+ * point the eye resolves averages thousands of flakes over a patch of surface
+ * - but texels here stand alone, and the render speckled. Measured on the
+ * opposite-corners technique at the live grid: highlight speckle 0.173 raw,
+ * 0.062 averaged, while the face-up map itself moves by under 3%. So this
+ * takes out speckle without blurring real structure away.
+ *
+ * Display only: the dynamics, chaining and every measured number keep using
+ * the raw per-texel state in `flakes`. Averaging the second moment rather than
+ * directions is what makes it legitimate - it is sign-free and is exactly what
+ * pooling the flakes of nine texels would give.
+ *
+ * @returns {{director, order, plate, biax}} shaped like the fields in flakes
+ */
+export function displayReduce(flakes, grid, particle = 'rod') {
+  const n = flakes.count;
+  const N = flakes.perTexel;
+  const dirs = flakes.dirs;
+  const { nu, nv } = grid;
+
+  const Q = new Float64Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const o = i * 6;
+    const base = i * N * 3;
+    for (let f = 0; f < N; f++) {
+      const q = base + f * 3;
+      const x = dirs[q]; const y = dirs[q + 1]; const z = dirs[q + 2];
+      Q[o] += x * x; Q[o + 1] += y * y; Q[o + 2] += z * z;
+      Q[o + 3] += x * y; Q[o + 4] += x * z; Q[o + 5] += y * z;
+    }
+  }
+
+  const director = new Float32Array(n * 3);
+  const plate = new Float32Array(n * 3);
+  const order = new Float32Array(n);
+  const biax = new Float32Array(n);
+  const plates = particle === 'flake';
+  const S = new Float64Array(6);
+  const eg = new Float64Array(12);
+
+  for (let iu = 0; iu < nu; iu++) {
+    for (let iv = 0; iv < nv; iv++) {
+      const i = iu * nv + iv;
+      S.fill(0);
+      for (let du = -1; du <= 1; du++) {
+        const ju = iu + du;
+        if (ju < 0 || ju >= nu) continue;
+        for (let dv = -1; dv <= 1; dv++) {
+          const jv = iv + dv;
+          if (jv < 0 || jv >= nv) continue;
+          const o = (ju * nv + jv) * 6;
+          for (let k = 0; k < 6; k++) S[k] += Q[o + k];
+        }
+      }
+      const tr = S[0] + S[1] + S[2] || 1;
+      for (let k = 0; k < 6; k++) S[k] /= tr;
+      eig3(S, eg);
+      const [l1, l2, l3] = [eg[0], eg[1], eg[2]];
+      const o3 = i * 3;
+      if (plates) {
+        // As reducePlates: the fibre axis is the direction every face holds
+        // (smallest), the plate normal the one they share (largest).
+        director[o3] = eg[9]; director[o3 + 1] = eg[10]; director[o3 + 2] = eg[11];
+        plate[o3] = eg[3]; plate[o3 + 1] = eg[4]; plate[o3 + 2] = eg[5];
+        order[i] = Math.min(1, Math.max(0, 1 - 3 * l3));
+        biax[i] = Math.min(1, Math.max(0, l1 - l2));
+      } else {
+        director[o3] = eg[3]; director[o3 + 1] = eg[4]; director[o3 + 2] = eg[5];
+        order[i] = Math.min(1, Math.max(0, (3 * l1 - 1) / 2));
+      }
+    }
+  }
+  return { director, order, plate, biax };
+}
+
+/**
+ * Eigen-decomposition of a symmetric 3x3 [xx, yy, zz, xy, xz, yz] by cyclic
+ * Jacobi. No starting guess, so the result cannot depend on last frame.
+ * out = [l1, l2, l3, v1(3), v2(3), v3(3)], l1 >= l2 >= l3.
+ */
+function eig3(s, out) {
+  let a00 = s[0]; let a11 = s[1]; let a22 = s[2];
+  let a01 = s[3]; let a02 = s[4]; let a12 = s[5];
+  // V columns are the eigenvectors.
+  let v00 = 1, v01 = 0, v02 = 0, v10 = 0, v11 = 1, v12 = 0, v20 = 0, v21 = 0, v22 = 1;
+  for (let sweep = 0; sweep < 10; sweep++) {
+    if (Math.abs(a01) + Math.abs(a02) + Math.abs(a12) < 1e-15) break;
+    // (0,1)
+    if (Math.abs(a01) > 1e-18) {
+      const th = 0.5 * Math.atan2(2 * a01, a11 - a00);
+      const c = Math.cos(th); const sn = Math.sin(th);
+      const n00 = c * c * a00 - 2 * sn * c * a01 + sn * sn * a11;
+      const n11 = sn * sn * a00 + 2 * sn * c * a01 + c * c * a11;
+      const n02 = c * a02 - sn * a12;
+      const n12 = sn * a02 + c * a12;
+      a00 = n00; a11 = n11; a01 = 0; a02 = n02; a12 = n12;
+      let x; let y;
+      x = v00; y = v01; v00 = c * x - sn * y; v01 = sn * x + c * y;
+      x = v10; y = v11; v10 = c * x - sn * y; v11 = sn * x + c * y;
+      x = v20; y = v21; v20 = c * x - sn * y; v21 = sn * x + c * y;
+    }
+    // (0,2)
+    if (Math.abs(a02) > 1e-18) {
+      const th = 0.5 * Math.atan2(2 * a02, a22 - a00);
+      const c = Math.cos(th); const sn = Math.sin(th);
+      const n00 = c * c * a00 - 2 * sn * c * a02 + sn * sn * a22;
+      const n22 = sn * sn * a00 + 2 * sn * c * a02 + c * c * a22;
+      const n01 = c * a01 - sn * a12;
+      const n12 = sn * a01 + c * a12;
+      a00 = n00; a22 = n22; a02 = 0; a01 = n01; a12 = n12;
+      let x; let y;
+      x = v00; y = v02; v00 = c * x - sn * y; v02 = sn * x + c * y;
+      x = v10; y = v12; v10 = c * x - sn * y; v12 = sn * x + c * y;
+      x = v20; y = v22; v20 = c * x - sn * y; v22 = sn * x + c * y;
+    }
+    // (1,2)
+    if (Math.abs(a12) > 1e-18) {
+      const th = 0.5 * Math.atan2(2 * a12, a22 - a11);
+      const c = Math.cos(th); const sn = Math.sin(th);
+      const n11 = c * c * a11 - 2 * sn * c * a12 + sn * sn * a22;
+      const n22 = sn * sn * a11 + 2 * sn * c * a12 + c * c * a22;
+      const n01 = c * a01 - sn * a02;
+      const n02 = sn * a01 + c * a02;
+      a11 = n11; a22 = n22; a12 = 0; a01 = n01; a02 = n02;
+      let x; let y;
+      x = v01; y = v02; v01 = c * x - sn * y; v02 = sn * x + c * y;
+      x = v11; y = v12; v11 = c * x - sn * y; v12 = sn * x + c * y;
+      x = v21; y = v22; v21 = c * x - sn * y; v22 = sn * x + c * y;
+    }
+  }
+  const cols = [
+    [a00, v00, v10, v20], [a11, v01, v11, v21], [a22, v02, v12, v22],
+  ].sort((p, q) => q[0] - p[0]);
+  for (let k = 0; k < 3; k++) {
+    out[k] = cols[k][0];
+    out[3 + k * 3] = cols[k][1]; out[4 + k * 3] = cols[k][2]; out[5 + k * 3] = cols[k][3];
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Transport (optional)
 // ---------------------------------------------------------------------------
 

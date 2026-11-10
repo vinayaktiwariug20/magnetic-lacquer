@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  createFlakes, resetFlakes, stepFlakes, viscosityAt, alignRate, alignTime,
+  createFlakes, resetFlakes, stepFlakes, viscosityAt, alignRate, alignTime, displayReduce,
   driftSpeed, transportFlakes, DEFAULT_POLISH,
   POLISH_PRESETS, POLISH_PRESET_KEYS,
 } from '../src/core/dynamics.js';
@@ -666,5 +666,62 @@ describe('flake (platelet) mode', () => {
     resetFlakes(fl, grid);
     expect(fl.plate.every((v) => v === 0)).toBe(true);
     expect(fl.biax.every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('what the eye sees: the pile averaged over a patch', () => {
+  const angle = (a, b, i, j) => {
+    const d = Math.abs(a[i * 3] * b[j * 3] + a[i * 3 + 1] * b[j * 3 + 1] + a[i * 3 + 2] * b[j * 3 + 2]);
+    return Math.acos(Math.min(1, d)) * 180 / Math.PI;
+  };
+
+  it('changes nothing where the pile is already uniform', () => {
+    const grid = gridFor(createNail());
+    const f = uniformField(grid, [0.05, 0.01, 0.02]);
+    for (const particle of ['rod', 'flake']) {
+      const fl = createFlakes(grid, { perTexel: 16 });
+      stepFlakes(fl, grid, f.B, f.bmag, { particle }, 2);
+      const d = displayReduce(fl, grid, particle);
+      for (let i = 0; i < grid.count; i++) {
+        expect(angle(d.director, fl.director, i, i), `${particle} ${i}`).toBeLessThan(0.5);
+        expect(Math.abs(d.order[i] - fl.order[i])).toBeLessThan(0.02);
+      }
+    }
+  });
+
+  it('matches the static model as well as the raw ensemble does', () => {
+    const { nail, magnets } = PRESETS.catEye.build();
+    const grid = gridFor(nail);
+    const faces = buildFaces(magnets);
+    const stat = computeFinish(grid, faces, {});
+    const fl = createFlakes(grid, { perTexel: 16 });
+    stepFlakes(fl, grid, stat.B, stat.bmag, {}, 2);
+    const d = displayReduce(fl, grid, 'rod');
+    const dyn = computeFinish(grid, faces, { director: d.director, order: d.order });
+    // Averaging over neighbours bends the chain only as far as the field
+    // itself turns across one texel.
+    expect(dyn.stats.meanTilt).toBeCloseTo(stat.stats.meanTilt, 0);
+    expect(dyn.stats.fanKind).toBe(stat.stats.fanKind);
+  });
+
+  it('is deterministic: the same pile gives the same picture', () => {
+    const grid = gridFor(createNail());
+    const f = uniformField(grid, [0.02, 0.05, 0.01]);
+    const fl = createFlakes(grid, { perTexel: 12 });
+    stepFlakes(fl, grid, f.B, f.bmag, { particle: 'flake' }, 0.01);
+    const a = displayReduce(fl, grid, 'flake');
+    const b = displayReduce(fl, grid, 'flake');
+    expect([...a.director]).toEqual([...b.director]);
+    expect([...a.biax]).toEqual([...b.biax]);
+  });
+
+  it('leaves the simulation state alone', () => {
+    const grid = gridFor(createNail());
+    const f = uniformField(grid, [0.02, 0.05, 0.01]);
+    const fl = createFlakes(grid, { perTexel: 12 });
+    stepFlakes(fl, grid, f.B, f.bmag, {}, 0.01);
+    const before = [...fl.dirs];
+    displayReduce(fl, grid, 'rod');
+    expect([...fl.dirs]).toEqual(before);
   });
 });
