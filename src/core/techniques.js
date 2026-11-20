@@ -128,24 +128,28 @@ const haloPair = (opts = {}) => [
 export const TECHNIQUES = {
   settle: {
     label: 'Control: hold it still and watch it set',
-    duration: 20,
-    startTime: 150,
-    polish: { kind: 'regular' },
+    duration: 40,
+    startTime: 0,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
     note: 'The baseline, and the one to look at first. A wand held still while '
         + 'the polish thickens. Scrub the clock and watch the alignment-order '
         + 'channel: the pile combs, and then at some point it stops responding '
         + 'and the pattern is locked. The readout tells you which regime you '
         + 'are in - a response time of a few milliseconds means anything you do '
         + 'happens instantly, and a few seconds means the pile is lagging you. '
-        + 'Everything else here depends on knowing where that boundary is.',
+        + 'Everything else here depends on knowing where that boundary is. '
+        + 'On this lacquer it comes quickly: the pile still follows a turned '
+        + 'tool almost completely at five seconds, about half-way at twelve, '
+        + 'and hardly at all by thirty, though the coat does not set until '
+        + 'seventy-five.',
     build: () => ({ nail: standardNail(), magnets: [barEnd()] }),
   },
 
   glassBeadSpin: {
     label: 'Glass bead: spin the horseshoe',
     duration: 8,
-    startTime: 205,
-    polish: { kind: 'regular' },
+    startTime: 0,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
     note: 'Turning the tool on the spot instead of holding it. The field '
         + 'STRENGTH at each point barely changes while its DIRECTION sweeps a '
         + 'full turn, so the flakes are asked to chase something that keeps '
@@ -154,17 +158,19 @@ export const TECHNIQUES = {
         + 'ensemble fans out in phase. Alignment order collapses and the texel '
         + 'scatters light in every direction instead of mirroring it in one - '
         + 'which is the bead. '
-        + 'Measured here: order falls from 0.92 held still to 0.61 spinning. '
-        + 'Note that this only works in a WINDOW. Try it at 20 seconds instead '
-        + 'of 205 and nothing happens at all, because the pile re-aligns faster '
-        + 'than the tool can turn. '
+        + 'Measured here: order 1.00 held still against 0.62 spinning, '
+        + 'straight after painting, and about the same (0.65-0.70) for any '
+        + 'start up to 20 s. There is no waiting for this lacquer to thicken, '
+        + 'because to a turning flake it is already thick, and the slower '
+        + 'flakes cannot keep up with a turning tool. (On a thin polish the pile re-aligns '
+        + 'faster than any hand can turn, and spinning does nothing until the '
+        + 'coat has dried for minutes.) '
         + 'You must also LIFT THE TOOL at the end, which is why it is taken '
         + 'away here at 8 s. Stop turning but leave the magnet sitting there '
-        + 'and the bead is gone in about four seconds: the field is still '
-        + 'present, so the pile simply re-combs, and order climbs 0.70 -> 1.00. '
-        + 'The polish cannot save it either - it does not set for another 30 s. '
-        + 'Taking the tool away leaves no torque at all, so the scatter freezes '
-        + 'exactly where it was.',
+        + 'and the pile simply re-combs: order is back to 0.99 within two '
+        + 'seconds. The polish cannot save it - it does not set for over a '
+        + 'minute. Taking the tool away leaves no torque at all, so the '
+        + 'scatter freezes exactly where it was.',
     build: () => ({
       nail: standardNail(),
       magnets: [createMagnet({
@@ -183,8 +189,8 @@ export const TECHNIQUES = {
   glassBeadOrbit: {
     label: 'Glass bead: circle the wand round the nail',
     duration: 10,
-    startTime: 205,
-    polish: { kind: 'regular' },
+    startTime: 16,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
     note: 'The other route people describe: walking the round end of the wand '
         + 'in a circle around the nail rather than turning it on the spot. The '
         + 'mechanism is the same - the field direction at any one point of the '
@@ -192,22 +198,26 @@ export const TECHNIQUES = {
         + 'tool is moving toward and away from each point in turn. That makes '
         + 'it messier than spinning and more dependent on keeping the radius '
         + 'even, which matches the usual advice that this one takes practice. '
-        + 'Set the radius to 0 and it becomes the spin technique. '
-        + 'As with the spin, the wand is LIFTED at the end of the take. Leaving '
-        + 'it on the nail undoes the whole thing within a few seconds, because '
-        + 'a stationary tool is just a cat-eye tool again. '
         + 'The circle has to go ROUND the nail, not over it. The round end is '
         + 'a single pole, so what sweeps at each point is the sideways pull '
         + 'toward it, and that only turns all the way round for points inside '
-        + 'the circle. Measured, order left behind: 0.98 circling 4 mm out, '
-        + '0.82 at 6 mm, 0.45 at 9 mm with the tool 6 mm up. Speed hardly '
-        + 'matters between 30 and 120 rpm.',
+        + 'the circle. Here it circles 12 mm out, just clear of the nail, 6 mm '
+        + 'up. '
+        + 'Unlike the spin, this one wants the coat to have started to '
+        + 'thicken. Circled straight after painting it leaves order at 0.83; '
+        + 'started at 16 s, as here, 0.42, against 0.98 for the same tool held '
+        + 'still. A smaller circle at 16 s is weaker: 0.65 at 9 mm, 0.86 at '
+        + '6 mm. Leave it later and the bead gets stronger still (0.30 at '
+        + '20 s), but by then a mistake is close to permanent. '
+        + 'As with the spin, the wand is LIFTED at the end of the take. Left '
+        + 'sitting there it re-combs much of the bead even this late: order '
+        + '0.42 -> 0.64 in two seconds, 0.75 in six.',
     build: () => ({
       nail: standardNail(),
       magnets: [roundEnd({
         position: [0, 0, 6],
         active: [0, 10],
-        motion: { kind: 'orbit', rpm: 60, radius: 9, yaw: true },
+        motion: { kind: 'orbit', rpm: 60, radius: 12, yaw: true },
       })],
     }),
   },
@@ -257,16 +267,21 @@ export const TECHNIQUES = {
   wideThenTight: {
     label: 'Pull the line tighter as it sets',
     duration: 16,
-    startTime: 170,
-    polish: { kind: 'regular' },
+    startTime: 20,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
     note: 'One tool, brought down toward the nail as the polish thickens. Far '
         + 'off, the pull is wide and the pile barely turns across the plate - a '
         + 'soft velvet. Close in, the seam pinches into a crisp cat-eye line. '
-        + 'Doing it as a MOVE rather than as two separate attempts leaves the '
-        + 'outer nail combed by the wide field and the centre re-combed by the '
-        + 'tight one, because by the time the tool is close the outer regions '
-        + 'are too weakly held to follow. Watch pile parallelism climb as it '
-        + 'descends.',
+        + 'The idea is that doing it as a MOVE leaves the outer nail combed by '
+        + 'the wide field and only the centre re-combed by the tight one. '
+        + 'MEASURED, IT BARELY DOES. Compared with simply holding the tool at '
+        + 'its final height, the pile at the edges of the nail ends up 0.0 '
+        + 'degrees different when started straight after painting, 1.6 at '
+        + '16 s, 3.2 at 20 s (as here) and 5.5 at 32 s. The final hold is '
+        + 'close and strong, and it re-combs the edges as well as the centre '
+        + 'long before the coat is thick enough to stop it. So in this model '
+        + 'the descent does not leave a velvet border. If it does on a real '
+        + 'nail, something here is missing.',
     build: () => ({
       nail: standardNail(),
       magnets: [barEnd({
@@ -286,8 +301,8 @@ export const TECHNIQUES = {
   halo: {
     label: 'Halo: a null lifted off the plate makes a ring',
     duration: 18,
-    startTime: 150,
-    polish: { kind: 'regular' },
+    startTime: 0,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
     unwrapChannel: 'tilt',
     note: 'A RING rather than a line, and the only pattern here that closes on '
         + 'itself. A velvet is laid first, one uniform left-right nap, and then '
@@ -335,9 +350,11 @@ export const TECHNIQUES = {
         + 'millitesla where the order threshold is twelve. Weaken it until some '
         + 'velvet survives and the whole nail survives instead; there is no '
         + 'setting that keeps a disc and combs the rest. So unlike the S-curve '
-        + 'or the bead, this technique does not use the drying window at all. '
-        + 'Drag the start time anywhere below the set point and the result is '
-        + 'identical. The halo is geometry, not timing.',
+        + 'or the bead, this technique does not use the drying window. Start '
+        + 'it anywhere in the first five seconds and the result is identical; '
+        + 'the halo is geometry, not timing. Later, the coat starts to resist '
+        + 'the pair and the result drifts (mean tilt 40 degrees up to 5 s, 42 '
+        + 'at 10 s, 44 at 20 s).',
     build: () => ({
       nail: standardNail(),
       magnets: [

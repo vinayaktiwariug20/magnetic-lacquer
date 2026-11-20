@@ -148,26 +148,32 @@ describe('techniques do what their notes claim', () => {
     }
   });
 
-  it('spinning the tool scatters the pile — but only in a window', () => {
-    // The glass-bead claim, and the sharpest prediction the time axis makes.
-    // Fresh polish re-aligns faster than any hand can turn a magnet, so
-    // spinning does nothing at all; once the coat has thickened, the same spin
-    // collapses the order parameter.
-    const { nail, magnets } = TECHNIQUES.glassBeadSpin.build();
+  it('spinning the tool scatters the pile — at once on a thick lacquer, only late on a thin one', () => {
+    // The glass-bead claim. Whether the pile can lag a turning tool depends on
+    // how thick the coat is to a turning flake. The fast lacquer is thick from
+    // the start, so the bead forms straight after painting. A thin polish
+    // re-aligns faster than any hand can turn a magnet, so the same spin does
+    // nothing until the coat has dried for minutes.
+    const T = TECHNIQUES.glassBeadSpin;
+    const { nail, magnets } = T.build();
     const still = magnets.map((m) => ({ ...m, motion: null }));
 
-    const orderAt = (mags, startTime) =>
-      play({ nail, magnets: mags, startTime, duration: 4, dt: 0.02 })
+    const orderAt = (mags, polish, startTime) =>
+      play({ nail, magnets: mags, polish, startTime, duration: 4, dt: 0.02 })
         .finish.stats.meanOrder;
 
-    // Fresh: spinning is indistinguishable from holding it still.
-    expect(orderAt(magnets, 0)).toBeCloseTo(orderAt(still, 0), 2);
+    // The technique as written: fast lacquer, straight after painting.
+    const heldStill = orderAt(still, T.polish, 0);
+    expect(heldStill).toBeGreaterThan(0.85);
+    expect(orderAt(magnets, T.polish, 0)).toBeLessThan(heldStill - 0.15);
 
-    // Tacky: spinning costs a large chunk of the order, holding still does not.
-    const tackyStill = orderAt(still, 205);
-    const tackySpun = orderAt(magnets, 205);
+    // Thin polish: fresh, spinning is indistinguishable from holding still...
+    const thin = {};
+    expect(orderAt(magnets, thin, 0)).toBeCloseTo(orderAt(still, thin, 0), 2);
+    // ...and only once it has thickened does the spin cost any order.
+    const tackyStill = orderAt(still, thin, 205);
     expect(tackyStill).toBeGreaterThan(0.85);
-    expect(tackySpun).toBeLessThan(tackyStill - 0.15);
+    expect(orderAt(magnets, thin, 205)).toBeLessThan(tackyStill - 0.15);
   });
 
   it('gel gives no bead, because nothing ever lags', () => {
@@ -564,11 +570,13 @@ describe('the halo is a ring, and the standoff is what sizes it', () => {
   });
 
   it('does not depend on the drying window, unlike every other technique', () => {
-    // The pair re-combs every texel whatever the viscosity, so the velvet laid
-    // first is erased and the start time does not matter. That is the claim
-    // separating this from the S-curve and the bead.
+    // The pair re-combs every texel while the coat is still fresh, so the
+    // velvet laid first is erased and the start time does not matter. That is
+    // the claim separating this from the S-curve and the bead. On the fast
+    // lacquer that holds through the first five seconds; later the coat starts
+    // to resist and the result drifts, which the note says.
     const t = TECHNIQUES.halo;
-    const runs = [0, 150, 200].map((startTime) => play({
+    const runs = [0, 2.5, 5].map((startTime) => play({
       ...t.build(), polish: t.polish, startTime, duration: t.duration,
     }));
     for (const r of runs) expect(Number.isFinite(r.finish.stats.meanTilt)).toBe(true);

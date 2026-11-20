@@ -671,10 +671,18 @@ tell it was handed the wrong time — so the app shell's wiring is checked
 statically.
 
 **Glass bead, by spinning.** Turning the tool on the spot: the field *strength*
-at each point barely changes while its *direction* sweeps a full turn. Measured,
-the order parameter falls from **0.92 held still to 0.61 spinning** — but only
-in the window. At `t = 0` the spin is indistinguishable from holding it still,
-because the pile re-aligns faster than any hand can turn a magnet.
+at each point barely changes while its *direction* sweeps a full turn. Whether
+the pile can lag depends on how thick the coat is *to a turning flake*. On the
+fast lacquer (below) it is thick from the start: order falls from **1.00 held
+still to 0.62 spinning, straight after painting**. On a thin polish the spin
+is indistinguishable from holding still at `t = 0`, because the pile re-aligns
+faster than any hand can turn a magnet, and only works once the coat has dried
+for minutes (0.92 still against 0.61 spinning at 205 s).
+
+Circling the round end round the nail is the other route, and it does want the
+coat to have started to thicken: order 0.83 if started straight after painting,
+0.42 at 16 s, circling 12 mm out. Every technique except the gel ones now runs
+on the fast lacquer, from the times a real bottle allows.
 
 There is a further prediction here that fell out rather than being put in: spin
 *fast enough* and the scatter goes away again. Past roughly 300 rpm the flakes
