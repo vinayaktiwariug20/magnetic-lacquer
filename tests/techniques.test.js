@@ -694,3 +694,48 @@ describe('the opposite-corners scene renders without speckle', () => {
     expect(shown).toBeLessThan(0.75 * raw);
   });
 });
+
+describe('the S-curve is two arcs, and needs a lacquer that is thick to a turning flake', () => {
+  // Where the line sits across the nail, averaged over the top (tip-end) and
+  // bottom (cuticle-end) quarters. The line is where the pile lies flat, which
+  // is what an overhead light picks out.
+  const ends = ({ finish, grid }) => {
+    const centre = (rows) => {
+      let sw = 0; let sx = 0;
+      for (const iu of rows) {
+        for (let iv = 0; iv < grid.nv; iv++) {
+          const i = iu * grid.nv + iv;
+          const n = [grid.normal[i * 3], grid.normal[i * 3 + 1], grid.normal[i * 3 + 2]];
+          const c = (n[0] * finish.chain[i * 3] + n[1] * finish.chain[i * 3 + 1]
+            + n[2] * finish.chain[i * 3 + 2]) / Math.hypot(...n);
+          const w = (finish.order[i] * Math.max(0, 1 - 2 * c * c) ** 26) ** 2;
+          sw += w; sx += w * grid.position[i * 3];
+        }
+      }
+      return sx / sw;
+    };
+    const q = Math.floor(grid.nu / 4);
+    const range = (a, b) => Array.from({ length: b - a }, (_, k) => a + k);
+    return { tip: centre(range(grid.nu - q, grid.nu)), cuticle: centre(range(0, q)) };
+  };
+  const T = TECHNIQUES.sCurve;
+
+  it('on the fast lacquer, each half keeps its own corner\'s arc', () => {
+    // Measured when written: tip end about +2.8 mm, cuticle end -2.7 mm,
+    // against +4.3 at the tip on thin polish (below). The tip
+    // corner is at -x, so its arc sits at +x; the cuticle corner's mirrors it.
+    const r = ends(play({ ...T.build(), polish: T.polish, startTime: T.startTime, duration: T.duration }));
+    expect(r.tip).toBeGreaterThan(1.5);
+    expect(r.tip).toBeLessThan(3.5);
+    expect(r.cuticle).toBeLessThan(-1.5);
+  });
+
+  it('on thin polish the second corner re-combs the whole nail', () => {
+    // Same script, eta0 back at the brushing value. Only the cuticle corner's
+    // arc survives, and at the tip end that arc runs out against the edge.
+    const thin = { ...T.polish, eta0: 0.35, setViscosity: 4000 };
+    const r = ends(play({ ...T.build(), polish: thin, startTime: T.startTime, duration: T.duration }));
+    expect(r.tip).toBeGreaterThan(4);
+    expect(r.cuticle).toBeLessThan(-1.5);
+  });
+});

@@ -25,7 +25,7 @@ that depend on *moving* the tool, and to say when they will and will not work.
 
 ```
 npm install
-npm test      # 295 tests: field solver, finish model, dynamics, validation
+npm test      # 297 tests: field solver, finish model, dynamics, validation
 npm run dev   # http://localhost:5173
 ```
 
@@ -129,7 +129,7 @@ sets the interactive resolution ceiling.
 
 ## Validation
 
-`npm test` — 295 tests. Everything below runs headlessly, and the solver was
+`npm test` — 297 tests. Everything below runs headlessly, and the solver was
 finished and green before any UI existed.
 
 ### The gate: analytic vs quadrature (`tests/rect.test.js`)
@@ -682,13 +682,21 @@ stop chasing the instantaneous field and settle to its **cycle average**, whose
 in-plane components cancel — so the pile stands up and the mean tilt drops from
 37° to 25°. Slow spin tracks, medium spin scatters, fast spin time-averages.
 
-**S-curve, in two stages.** The bar end sets a straight line and is lifted off;
-the round end — modelled as a *short two-pole element*, since an axially
-magnetised disc makes a bullseye and cannot bend a line at all — then works one
-corner at a time, angled opposite ways to turn a bend into an S. It is lifted
-clear between corners, because dragged across the middle it re-combs everything
-it passes over. That is not a modelling artefact; it is why the instruction is
-always to lift.
+**S-curve, from two arcs.** Done straight after painting on the fast lacquer:
+the bar end lays a line for 1.5 s and is lifted, then the round end — a cylinder
+magnetised along its axis, so one pole faces the nail — is held straight down at
+the corner by the tip for 2 s, lifted, and held at the opposite corner by the
+cuticle for 2 s. The round end does not bend the bar's line. On its own it draws
+an arc around wherever it is held, part of a ring about 7 mm out, and the S is
+two of those: the tip corner's arc in the tip half, the cuticle corner's in the
+cuticle half, crossing in the middle. It is softer than a bar-end line because
+there is no seam to sharpen it. (An earlier version modelled the round end as a
+small two-pole block and angled it at each corner; a real round end has no seam
+and turning it does nothing.)
+
+The S only survives because the second corner does not erase the first, and
+that is a property of the polish — see below. On thin polish the same script
+leaves only the second corner's arc.
 
 **Locality is a property of the polish, not the tool.** This one was a
 correction to what I had first written. It is tempting to think that removing
@@ -709,6 +717,19 @@ A small magnet only becomes a local instrument once the coat has thickened
 enough that weak-field regions run out of time before they finish turning. So
 multi-step techniques and lag-based techniques live in the *same* window, and
 that window is the thing to learn to feel for.
+
+On a real bottle that window starts at once. The fast lacquer preset was refit
+with a starting viscosity of 30 Pa·s rather than 0.35: 0.35 is what lacquer
+measures while being brushed, and a flake turning in place barely shears the
+coat, which is shear-thinning, so it meets something much thicker. A strong
+field still acts in milliseconds; a weak one only gets part-way in a second or
+two. That matches what the bottle does — a quick pass of the round end over a
+finished corner disturbs it without erasing it — and it is what lets the S-curve
+be done right after painting. The refit kept the described window (response
+0.99 at 5 s, 0.43 at 12 s, 0.01 at 30 s, set at 75 s), measured by turning a
+100 mT field through **80°**. The first fit had used exactly 90°, which landed on
+the equilibrium described above and made a thin polish look as if it set in
+thirty seconds when it was still fully responsive.
 
 **Halo: a ring, from a field null.** Two bars laid tip-to-base with *like poles
 facing*, so their fields oppose and there is an exact zero between them — the
@@ -1097,7 +1118,7 @@ src/core/      physics + finish, dependency free, runs headless
   presets.js     scene presets (still lifes)
   techniques.js  scenes with motion and a clock
 src/ui/        three.js renderer, shader, GUI
-tests/         295 tests
+tests/         297 tests
 ```
 
 ---

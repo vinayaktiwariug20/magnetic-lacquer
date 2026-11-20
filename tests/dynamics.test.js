@@ -412,29 +412,40 @@ describe('the named polishes behave the way their notes claim', () => {
     return { B: arr, bmag: mag };
   };
   const X = uniform(0, 0.1);
-  const Y = uniform(1, 0.1);
 
-  const angleFromX = (f) => {
-    let s = 0;
-    for (let i = 0; i < n; i++) {
-      const d = f.director;
-      const l = Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]) || 1;
-      s += Math.acos(Math.min(1, Math.abs(d[i * 3]) / l)) * 180 / Math.PI;
-    }
-    return s / n;
-  };
+  // The swing is 80 degrees, not 90. At exactly 90 a combed rod feels no
+  // torque and only escapes through its leftover misalignment, which after a
+  // few seconds of combing is exponentially small - so a 90 degree test times
+  // a knife edge, not the polish. A hand never turns a tool exactly 90.
+  const SWING = 80;
+  const Y80 = (() => {
+    const a = (SWING * Math.PI) / 180;
+    const arr = new Float32Array(n * 3);
+    const mag = new Float32Array(n);
+    for (let i = 0; i < n; i++) { arr[i * 3] = 0.1 * Math.cos(a); arr[i * 3 + 1] = 0.1 * Math.sin(a); mag[i] = 0.1; }
+    return { B: arr, bmag: mag };
+  })();
 
   /**
-   * Comb the pile one way, then at time t swing the tool 90 degrees and hold.
+   * Comb the pile one way, then at time t swing the tool 80 degrees and hold.
    * Returns the fraction of the full turn that lands - which is exactly the
    * thing a user can report as "can I still change it?".
    */
   function swing(polish, t, hold = 2, dt = 0.02) {
     const f = createFlakes(grid, { perTexel: 16, kSpread: polish.kSpread ?? DEFAULT_POLISH.kSpread });
     for (let u = 0; u < t; u += dt) { f.t = u; stepFlakes(f, grid, X.B, X.bmag, polish, dt); }
-    const before = angleFromX(f);
-    for (let u = 0; u < hold; u += dt) { f.t = t + u; stepFlakes(f, grid, Y.B, Y.bmag, polish, dt); }
-    return Math.max(0, Math.min(1, (angleFromX(f) - before) / Math.max(1e-9, 90 - before)));
+    for (let u = 0; u < hold; u += dt) { f.t = t + u; stepFlakes(f, grid, Y80.B, Y80.bmag, polish, dt); }
+    // Mean angle still left between the pile and the new field, as a fraction
+    // of the turn asked for.
+    const a = (SWING * Math.PI) / 180;
+    let left = 0;
+    for (let i = 0; i < n; i++) {
+      const d = f.director;
+      const l = Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]) || 1;
+      const c = Math.abs(d[i * 3] * Math.cos(a) + d[i * 3 + 1] * Math.sin(a)) / l;
+      left += Math.acos(Math.min(1, c));
+    }
+    return Math.max(0, Math.min(1, 1 - left / n / a));
   }
 
   const resolve = (key) => ({ ...DEFAULT_POLISH, ...POLISH_PRESETS[key].values });
@@ -457,6 +468,10 @@ describe('the named polishes behave the way their notes claim', () => {
     const stock = resolve('stock');
     // Fast: full early, gone by half a minute.
     expect(swing(fast, 5)).toBeGreaterThan(0.7);
+    // ...about half by twelve, as described (0.43 when refit)...
+    const at12 = swing(fast, 12);
+    expect(at12).toBeGreaterThan(0.25);
+    expect(at12).toBeLessThan(0.7);
     expect(swing(fast, 30)).toBeLessThan(0.15);
     expect(swing(fast, 60)).toBeLessThan(0.05);
     // Stock: still fully re-combable where the fast one is already dead. This

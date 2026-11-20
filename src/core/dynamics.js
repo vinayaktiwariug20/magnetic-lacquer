@@ -204,6 +204,27 @@ export const DEFAULT_POLISH = {
  * then 0%: a cliff, not a slope. Only chaining gives the graded middle, which
  * is exactly what the CHAINING section above predicted and is the first
  * outside evidence for it.
+ *
+ * REFIT, and why the first fit was wrong. The window used to be measured by
+ * turning the field through exactly 90 degrees. A combed rod at exactly 90
+ * degrees to the field feels no torque, and only escapes through whatever
+ * misalignment it has left - which after a few seconds of combing is
+ * exponentially small. So that test was timing the escape from a knife edge,
+ * not the polish. Turned through 80 degrees, as a hand actually turns a tool,
+ * the old fast lacquer was still fully responsive at thirty seconds.
+ *
+ * The refit raised eta0 from 0.35 to 30 Pa.s and changed nothing else in the
+ * drying or the chaining. 0.35 is what lacquer measures while being BRUSHED; a
+ * flake turning in place barely shears the coat, and lacquer is shear-
+ * thinning, so what the flake feels is far thicker. That one change does two
+ * things the user's bottle does and the old fit did not: it gives the
+ * described window (response 0.99 at 5 s, 0.43 at 12, 0.01 at 30, turning
+ * 80 degrees in a 100 mT field for 2 s), and it makes a weak field act
+ * PARTIALLY in a second or two instead of completely in milliseconds. A
+ * strong field is still effectively instant. That second property is what
+ * makes the round end a local tool right after painting, and the S-curve
+ * depends on it. Reported by the user: a quick pass of the round end over a
+ * finished corner disturbs it but does not erase it.
  */
 export const POLISH_PRESETS = {
   stock: {
@@ -219,12 +240,16 @@ export const POLISH_PRESETS = {
         + 'response for about five seconds, roughly half by twelve, gone by '
         + 'thirty, set near seventy-five. The chaining is load-bearing - '
         + 'without it the same window is a cliff instead of a slope, and the '
-        + '"it fights back more and more" stage does not exist at all.',
+        + '"it fights back more and more" stage does not exist at all. '
+        + 'Thick to a turning flake (30 Pa.s at the start), so a strong field '
+        + 'acts at once but a weak one only part-way: the far edge of a small '
+        + 'tool disturbs what is already there instead of re-combing it.',
     values: {
       kind: 'regular',
-      eta0: 0.35,
+      eta0: 30,
       dryTime: 8,
-      setViscosity: 4000,
+      // Reached at dryTime * ln(setViscosity / eta0) = 75 s.
+      setViscosity: 350000,
       chaining: true,
       chainRate: 0.04,
       chainStiffness: 45,

@@ -52,6 +52,7 @@
 // window is the thing to learn to feel for.
 
 import { createMagnet } from './magnet.js';
+import { POLISH_PRESETS } from './dynamics.js';
 import { createNail } from './nail.js';
 import { quatFromAxisAngle } from './vec.js';
 
@@ -69,21 +70,19 @@ const barEnd = (opts = {}) => createMagnet({
 });
 
 /**
- * The round end of the wand: a SHORT two-pole element, so it carries its own
- * little seam a few millimetres long rather than a single pole face. That
- * distinction turned out to matter - an axially magnetised disc makes a
- * bullseye, not a line, so it cannot bend a line no matter where you put it.
+ * The round end of the wand: a cylinder magnetised along its own axis, so with
+ * the wand pointed at the nail ONE pole faces the plate. It carries no seam of
+ * its own (it used to be modelled as a small two-pole block, which did).
+ * Straight under it the field points into the nail, so the pile there stands
+ * on end and goes dark; anything it draws, it draws off to the side.
  */
 const roundEnd = (opts = {}) => createMagnet({
-  type: 'array',
+  type: 'cylinder',
   name: 'wand, round end',
-  size: { nx: 2, ny: 1, cellX: 3, cellY: 8, height: 4, pattern: 'stripe' },
+  size: { radius: 4, height: 4 },
   position: [0, 0, 4],
   ...opts,
 });
-
-/** Lifted clear of the nail - used for moving between corners. */
-const LIFTED = { offset: [0, 0, 40], hold: 0.25 };
 
 /**
  * Two big bars either side of the fingertip with their poles ALIGNED, so the
@@ -196,53 +195,60 @@ export const TECHNIQUES = {
         + 'Set the radius to 0 and it becomes the spin technique. '
         + 'As with the spin, the wand is LIFTED at the end of the take. Leaving '
         + 'it on the nail undoes the whole thing within a few seconds, because '
-        + 'a stationary tool is just a cat-eye tool again.',
+        + 'a stationary tool is just a cat-eye tool again. '
+        + 'The circle has to go ROUND the nail, not over it. The round end is '
+        + 'a single pole, so what sweeps at each point is the sideways pull '
+        + 'toward it, and that only turns all the way round for points inside '
+        + 'the circle. Measured, order left behind: 0.98 circling 4 mm out, '
+        + '0.82 at 6 mm, 0.45 at 9 mm with the tool 6 mm up. Speed hardly '
+        + 'matters between 30 and 120 rpm.',
     build: () => ({
       nail: standardNail(),
       magnets: [roundEnd({
-        position: [0, 0, 5],
+        position: [0, 0, 6],
         active: [0, 10],
-        motion: { kind: 'orbit', rpm: 60, radius: 6, yaw: true },
+        motion: { kind: 'orbit', rpm: 60, radius: 9, yaw: true },
       })],
     }),
   },
 
   sCurve: {
     label: 'S-curve: bar first, then one corner and the other',
-    duration: 18,
-    startTime: 185,
-    polish: { kind: 'regular' },
-    note: 'The two-stage technique. The bar end sets an ordinary straight line '
-        + 'and is lifted off at two seconds; the round end then works one '
-        + 'corner at a time, and because its seam is only a few millimetres '
-        + 'long it bends the line locally instead of dragging the whole thing. '
-        + 'Angling it opposite ways at the two corners is what turns a bend '
-        + 'into an S. '
-        + 'The clock starts at three minutes, and that is not a detail. Run the '
-        + 'same script on fresh polish and it fails completely: the round end '
-        + 'is not local yet, because its far field is still strong enough to '
-        + 'comb the opposite end of the nail within seconds. Measured, the far '
-        + 'end swings 75 degrees on fresh polish against 0.3 degrees on tacky. '
-        + 'Drag the elapsed slider back to 0 and watch it fall apart. '
-        + 'The tool is also lifted clear on the way between corners - dragged '
-        + 'across the middle instead, it re-combs everything it passes over. '
-        + 'That is not a modelling artefact; it is why the instruction is '
-        + 'always to lift.',
+    duration: 8,
+    startTime: 0,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
+    note: 'Done straight after painting, on the fast lacquer, and quickly. '
+        + 'The bar end lays a line for a second and a half and is lifted. The '
+        + 'round end then goes to the corner by the tip, straight down, for '
+        + 'two seconds, is lifted, and goes to the opposite corner by the '
+        + 'cuticle for two more. '
+        + 'The round end does not bend the bar\'s line. It is a single pole, '
+        + 'and on its own it draws an arc of its own around wherever it is '
+        + 'held, part of a ring about 7 mm out; the bar\'s line is replaced, '
+        + 'not reshaped. The S is two of those arcs: the tip corner\'s in the '
+        + 'tip half and the cuticle corner\'s in the cuticle half, crossing in '
+        + 'the middle. It comes out softer than a bar-end line, because there '
+        + 'is no seam to sharpen it. '
+        + 'It only works because the second corner does NOT erase the first. '
+        + 'To a turning flake this lacquer is thick, so the strong field right '
+        + 'under the tool acts at once while the weak field reaching the far '
+        + 'half only gets part-way in two seconds. On the thin polish the '
+        + 'model used to assume, the second corner re-combed the whole nail '
+        + 'and only its own arc survived. Hold the second corner much longer '
+        + 'and that starts to happen here too.',
     build: () => ({
       nail: standardNail(),
       magnets: [
-        barEnd({ active: [0, 2] }),
+        barEnd({ active: [0, 1.5] }),
         roundEnd({
-          active: [2, Infinity],
-          motion: {
-            kind: 'waypoints',
-            travel: 0.6,
-            stops: [
-              { offset: [-4, 5, -0.5], spin: 50, hold: 5 },
-              LIFTED,
-              { offset: [4, -5, -0.5], spin: -50, hold: 5 },
-            ],
-          },
+          name: 'wand, round end, tip corner',
+          position: [-4, 5, 5],
+          active: [1.8, 3.8],
+        }),
+        roundEnd({
+          name: 'wand, round end, cuticle corner',
+          position: [4, -5, 5],
+          active: [4.1, 6.1],
         }),
       ],
     }),
@@ -392,23 +398,38 @@ export const TECHNIQUES = {
         + 'the particles to the centre" and to give a hybrid of cat eye and '
         + 'velvet. Nothing is pushed; this is the flake shape at work. A rod '
         + 'only remembers the last field, so with rods the second corner '
-        + 're-combs the whole nail into one flat, uniform sheet (switch '
+        + 're-combs nearly the whole nail into one flat sheet, broken only '
+        + 'under the corner the tool was last held over (switch '
         + 'particle shape to rod to see it). A platelet only has to hold the '
         + 'field in its face, so alternating the corners leaves each face '
         + 'holding both directions, the same mechanism as the 0/90 bead. '
-        + 'Measured: rods end 79% flat and face-up, a featureless sheet; '
-        + 'flakes alternated three times end 47% flat, in bands between the '
-        + 'two corners with the tilt turning gradually across them, which a '
-        + 'duochrome shows as a gradient. The exact band shape depends on how '
-        + 'the magnet is held, which here is a guess: 4 mm above each corner, '
-        + 'pointing down, 3 s a time.',
+        + 'What you see is a soft band of sheen through the middle, running '
+        + 'ACROSS the line between the two corners, with the corners themselves '
+        + 'dark: straight under a single pole the pile stands on end. '
+        + 'The tilt is what makes the band. Pointing straight down, the round '
+        + 'end only lights the two corners it was not held over and the middle '
+        + 'stays dark; tilted toward the centre, the sideways pull reaches the '
+        + 'middle and the band forms. Measured as band brightness under an '
+        + 'overhead light (top quarter of the texels along the band, 1 = '
+        + 'full highlight): 0.03 straight down, 0.14 at 5 degrees, 0.60 at 10, '
+        + '0.83 at 15, 0.60 at 20, 0.10 at 30 as the whole nail dims. '
+        + 'Held 6 mm above each corner, tilted 15 degrees, 3 s a time.',
     build: () => ({
       nail: standardNail(),
-      magnets: [0, 1, 2, 3, 4, 5].map((k) => roundEnd({
-        name: `wand, round end, ${k % 2 ? 'opposite' : 'first'} corner ${Math.floor(k / 2) + 1}`,
-        position: k % 2 ? [4, -5, 4] : [-4, 5, 4],
-        active: [3 * k, 3 * k + 3],
-      })),
+      magnets: [0, 1, 2, 3, 4, 5].map((k) => {
+        const position = k % 2 ? [4, -5, 6] : [-4, 5, 6];
+        // Tilt the tool's axis 15 degrees toward the nail centre: about the
+        // horizontal axis z x d, where d points from the corner to the centre.
+        const l = Math.hypot(position[0], position[1]);
+        const dx = -position[0] / l;
+        const dy = -position[1] / l;
+        return roundEnd({
+          name: `wand, round end, ${k % 2 ? 'opposite' : 'first'} corner ${Math.floor(k / 2) + 1}`,
+          position,
+          quaternion: quatFromAxisAngle([-dy, dx, 0], (15 * Math.PI) / 180),
+          active: [3 * k, 3 * k + 3],
+        });
+      }),
     }),
   },
 
@@ -432,16 +453,14 @@ export const TECHNIQUES = {
       magnets: [
         barEnd({ active: [0, 3] }),
         roundEnd({
-          active: [3, Infinity],
-          motion: {
-            kind: 'waypoints',
-            travel: 0.8,
-            stops: [
-              { offset: [-4, 5, -0.5], spin: 50, hold: 6 },
-              LIFTED,
-              { offset: [4, -5, -0.5], spin: -50, hold: 6 },
-            ],
-          },
+          name: 'wand, round end, tip corner',
+          position: [-4, 5, 5],
+          active: [3.3, 6.3],
+        }),
+        roundEnd({
+          name: 'wand, round end, cuticle corner',
+          position: [4, -5, 5],
+          active: [6.6, 9.6],
         }),
       ],
     }),
