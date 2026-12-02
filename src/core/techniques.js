@@ -204,14 +204,14 @@ export const TECHNIQUES = {
         + 'the circle. Here it circles 12 mm out, just clear of the nail, 6 mm '
         + 'up. '
         + 'Unlike the spin, this one wants the coat to have started to '
-        + 'thicken. Circled straight after painting it leaves order at 0.83; '
-        + 'started at 16 s, as here, 0.42, against 0.98 for the same tool held '
-        + 'still. A smaller circle at 16 s is weaker: 0.65 at 9 mm, 0.86 at '
-        + '6 mm. Leave it later and the bead gets stronger still (0.30 at '
+        + 'thicken. Circled straight after painting it leaves order at 0.82; '
+        + 'started at 16 s, as here, 0.39, against 0.99 for the same tool held '
+        + 'still. A smaller circle at 16 s is weaker: 0.51 at 9 mm, 0.81 at '
+        + '6 mm. Leave it later and the bead gets stronger still (0.33 at '
         + '20 s), but by then a mistake is close to permanent. '
         + 'As with the spin, the wand is LIFTED at the end of the take. Left '
         + 'sitting there it re-combs much of the bead even this late: order '
-        + '0.42 -> 0.64 in two seconds, 0.75 in six.',
+        + '0.39 -> 0.61 in two seconds, 0.73 in six.',
     build: () => ({
       nail: standardNail(),
       magnets: [roundEnd({
@@ -276,12 +276,20 @@ export const TECHNIQUES = {
         + 'the wide field and only the centre re-combed by the tight one. '
         + 'MEASURED, IT BARELY DOES. Compared with simply holding the tool at '
         + 'its final height, the pile at the edges of the nail ends up 0.0 '
-        + 'degrees different when started straight after painting, 1.6 at '
-        + '16 s, 3.2 at 20 s (as here) and 5.5 at 32 s. The final hold is '
-        + 'close and strong, and it re-combs the edges as well as the centre '
-        + 'long before the coat is thick enough to stop it. So in this model '
-        + 'the descent does not leave a velvet border. If it does on a real '
-        + 'nail, something here is missing.',
+        + 'degrees different when started straight after painting, 2.2 at '
+        + '16 s and 5.3 at 20 s (as here). The final hold is close and strong, '
+        + 'and it re-combs the edges as well as the centre long before the '
+        + 'coat is thick enough to stop it. Only started at 32 s do the edges '
+        + 'keep something (45 degrees), and about half of that is just the '
+        + 'tool arriving later, onto a coat too thick to comb the brushed, '
+        + 'flat-lying pile fully upright. '
+        + 'ON A REAL NAIL IT DOES SOMETHING THIS MODEL DOES NOT. Held at 5 cm '
+        + 'for three seconds and brought in as close as possible at about ten '
+        + 'seconds, a user sees a velvet flash beside the line at the right '
+        + 'angle, which the tool brought straight in and left does not give. '
+        + 'Here, 5 cm is 0.3 mT at the nail and changes nothing, and neither '
+        + 'a slower descent nor a yield stress in the polish reproduces the '
+        + 'flash. The cause is still open.',
     build: () => ({
       nail: standardNail(),
       magnets: [barEnd({

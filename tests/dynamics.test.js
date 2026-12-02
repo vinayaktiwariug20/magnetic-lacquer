@@ -684,6 +684,79 @@ describe('flake (platelet) mode', () => {
   });
 });
 
+describe('a brushed coat starts flat', () => {
+  const BRUSHED = { brushed: true };
+  const none = (grid) => uniformField(grid, [0, 0, 0]);
+  const maxOutOfPlane = (fl, grid) => {
+    let worst = 0;
+    for (let i = 0; i < grid.count; i++) {
+      for (let f = 0; f < fl.perTexel; f++) {
+        const q = (i * fl.perTexel + f) * 3;
+        const d = Math.abs(fl.dirs[q] * grid.normal[i * 3] + fl.dirs[q + 1] * grid.normal[i * 3 + 1]
+          + fl.dirs[q + 2] * grid.normal[i * 3 + 2]);
+        worst = Math.max(worst, d);
+      }
+    }
+    return worst;
+  };
+  const meanOrder = (fl) => fl.order.reduce((a, b) => a + b, 0) / fl.order.length;
+
+  it('lays every rod in the plane of the nail, within the tilt spread', () => {
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 16 });
+    const f = none(grid);
+    stepFlakes(fl, grid, f.B, f.bmag, BRUSHED, 0.1);
+    expect(maxOutOfPlane(fl, grid)).toBeLessThan(Math.sin((10.5 * Math.PI) / 180));
+  });
+
+  it('shimmers rather than sheens: some order, far from a combed pile', () => {
+    // Flat with the in-plane direction spread evenly is S = 1/4 exactly;
+    // an isotropic start is near 0 and a combed pile near 1.
+    const grid = gridFor(createNail());
+    const f = none(grid);
+    const flat = createFlakes(grid, { perTexel: 16 });
+    stepFlakes(flat, grid, f.B, f.bmag, BRUSHED, 0.1);
+    const loose = createFlakes(grid, { perTexel: 16 });
+    stepFlakes(loose, grid, f.B, f.bmag, {}, 0.1);
+    expect(meanOrder(flat)).toBeGreaterThan(0.15);
+    expect(meanOrder(flat)).toBeLessThan(0.35);
+    expect(meanOrder(loose)).toBeLessThan(0.1);
+  });
+
+  it('lays plate normals along the nail normal', () => {
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 16 });
+    const f = none(grid);
+    stepFlakes(fl, grid, f.B, f.bmag, { ...BRUSHED, particle: 'flake' }, 0.1);
+    let worst = 1;
+    for (let i = 0; i < grid.count; i++) {
+      for (let k = 0; k < fl.perTexel; k++) {
+        const q = (i * fl.perTexel + k) * 3;
+        worst = Math.min(worst, Math.abs(fl.dirs[q] * grid.normal[i * 3]
+          + fl.dirs[q + 1] * grid.normal[i * 3 + 1] + fl.dirs[q + 2] * grid.normal[i * 3 + 2]));
+      }
+    }
+    expect(worst).toBeGreaterThan(Math.cos((10.5 * Math.PI) / 180));
+  });
+
+  it('comes back flat after a reset', () => {
+    const grid = gridFor(createNail());
+    const fl = createFlakes(grid, { perTexel: 16 });
+    const z = uniformField(grid, [0, 0, 0.1]);
+    stepFlakes(fl, grid, z.B, z.bmag, BRUSHED, 1);
+    expect(maxOutOfPlane(fl, grid)).toBeGreaterThan(0.9); // combed upright
+    resetFlakes(fl, grid);
+    const f = none(grid);
+    stepFlakes(fl, grid, f.B, f.bmag, BRUSHED, 0.1);
+    expect(maxOutOfPlane(fl, grid)).toBeLessThan(Math.sin((10.5 * Math.PI) / 180));
+  });
+
+  it('is how the fast lacquer starts, and nothing else changes by default', () => {
+    expect(POLISH_PRESETS.fastLacquer.values.brushed).toBe(true);
+    expect(DEFAULT_POLISH.brushed).toBe(false);
+  });
+});
+
 describe('what the eye sees: the pile averaged over a patch', () => {
   const angle = (a, b, i, j) => {
     const d = Math.abs(a[i * 3] * b[j * 3] + a[i * 3 + 1] * b[j * 3 + 1] + a[i * 3 + 2] * b[j * 3 + 2]);

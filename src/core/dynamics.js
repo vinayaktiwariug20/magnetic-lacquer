@@ -183,6 +183,26 @@ export const DEFAULT_POLISH = {
   // the normals converge on B0 x B90, flat and mirror-like where the two seams
   // cross: a compact bead where rods can only print the last line.
   particle: 'rod',
+
+  // --- HOW THE COAT STARTS ------------------------------------------------
+  //
+  // Off, the ensemble starts isotropic: no field, no sheen. A BRUSHED coat
+  // starts with the pigment lying in the plane of the nail instead, as flake
+  // pigment does in any brushed or levelled film - the brush drags it flat and
+  // the film thinning presses it flatter. In-plane direction is spread evenly
+  // (a shimmer, not a sheen with a grain) and each flake is tipped out of the
+  // plane by up to about brushTilt degrees. Applied on the first step, so it
+  // costs every caller nothing and a reset brings it back.
+  brushed: false,
+  brushTilt: 10,
+
+  // A YIELD STRESS was tried alongside this and taken out. The hope was that a
+  // thixotropic gel rebuilding after brushing would stop flakes part-way at
+  // one shared tilt, and so explain a velvet flash a user sees beside the line
+  // when the tool is brought in at ten seconds rather than at once. It does
+  // not: flakes arrive from every side of the field and stop on every side of
+  // it, a cone rather than a tilt, and any yield strong enough to change the
+  // result kills the measured working window first.
 };
 
 /**
@@ -253,6 +273,7 @@ export const POLISH_PRESETS = {
       chaining: true,
       chainRate: 0.04,
       chainStiffness: 45,
+      brushed: true,
     },
   },
   slowLacquer: {
@@ -454,6 +475,8 @@ export function createFlakes(grid, opts = {}) {
     chain: new Float32Array(n),
     t: 0,
     frozen: false,
+    // Whether a brushed polish has laid this coat flat yet (see layFlat).
+    laid: false,
     // Diagnostics filled in by stepFlakes.
     eta: 0,
     meanAlignTime: 0,
@@ -475,7 +498,71 @@ export function resetFlakes(flakes, grid) {
   flakes.chain.fill(0);
   flakes.t = 0;
   flakes.frozen = false;
+  flakes.laid = false;
   return flakes;
+}
+
+/**
+ * Lay a coat flat, as the brush leaves it: every flake's easy axis (rods) in
+ * the plane of the nail, or every plate normal along the nail normal, each
+ * tipped by a deterministic spread up to about `tilt` degrees. In-plane
+ * directions are spread EVENLY round the circle under a random rotation per
+ * texel, for the same reason the isotropic start uses a Fibonacci set: a few
+ * random draws would fake a grain that is not there.
+ */
+function layFlat(flakes, grid, plates, tiltDeg) {
+  const N = flakes.perTexel;
+  const dirs = flakes.dirs;
+  const rnd = mulberry32((flakes.seed ^ 0x9e3779b9) >>> 0);
+  const tilt = (Math.max(0, tiltDeg) * Math.PI) / 180;
+  const { nu, nv, position, normal } = grid;
+  for (let i = 0; i < grid.count; i++) {
+    const nx = normal[i * 3];
+    const ny = normal[i * 3 + 1];
+    const nz = normal[i * 3 + 2];
+    // A tangent along the nail from the neighbouring row, made orthogonal to
+    // the normal; the second tangent completes the frame.
+    const iu = Math.floor(i / nv);
+    const a = iu < nu - 1 ? i : i - nv;
+    const b = a + nv;
+    let tx = position[b * 3] - position[a * 3];
+    let ty = position[b * 3 + 1] - position[a * 3 + 1];
+    let tz = position[b * 3 + 2] - position[a * 3 + 2];
+    const tn = tx * nx + ty * ny + tz * nz;
+    tx -= tn * nx; ty -= tn * ny; tz -= tn * nz;
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl; ty /= tl; tz /= tl;
+    const sx = ny * tz - nz * ty;
+    const sy = nz * tx - nx * tz;
+    const sz = nx * ty - ny * tx;
+
+    const phase = rnd() * Math.PI;
+    for (let f = 0; f < N; f++) {
+      // Rods are nematic, so half a circle covers every direction; plate
+      // normals tip toward an azimuth anywhere round the full circle.
+      const phi = plates ? phase * 2 + (2 * Math.PI * f) / N : phase + (Math.PI * f) / N;
+      // Tilt magnitudes spread evenly over (0, tilt) in a shuffled order.
+      const el = tilt * (((f * 7 + 3) % N) + 0.5) / N;
+      const c = Math.cos(phi);
+      const s = Math.sin(phi);
+      const q = (i * N + f) * 3;
+      if (plates) {
+        const se = Math.sin(el);
+        const ce = Math.cos(el);
+        dirs[q] = nx * ce + (tx * c + sx * s) * se;
+        dirs[q + 1] = ny * ce + (ty * c + sy * s) * se;
+        dirs[q + 2] = nz * ce + (tz * c + sz * s) * se;
+      } else {
+        const sign = f % 2 ? 1 : -1;
+        const se = Math.sin(el) * sign;
+        const ce = Math.cos(el);
+        dirs[q] = (tx * c + sx * s) * ce + nx * se;
+        dirs[q + 1] = (ty * c + sy * s) * ce + ny * se;
+        dirs[q + 2] = (tz * c + sz * s) * ce + nz * se;
+      }
+    }
+  }
+  flakes.laid = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -508,6 +595,8 @@ export function stepFlakes(flakes, grid, B, bmag, polish, dt) {
   // changing. Rotating with dt = 0 is exactly that, so we fall through to the
   // reduction below instead of returning early.
   const step = flakes.frozen ? 0 : Math.max(0, dt);
+
+  if (P.brushed && !flakes.laid) layFlat(flakes, grid, plates, P.brushTilt);
 
   let alignSum = 0;
   let alignCount = 0;

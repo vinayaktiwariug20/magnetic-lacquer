@@ -25,7 +25,7 @@ that depend on *moving* the tool, and to say when they will and will not work.
 
 ```
 npm install
-npm test      # 297 tests: field solver, finish model, dynamics, validation
+npm test      # 302 tests: field solver, finish model, dynamics, validation
 npm run dev   # http://localhost:5173
 ```
 
@@ -129,7 +129,7 @@ sets the interactive resolution ceiling.
 
 ## Validation
 
-`npm test` — 297 tests. Everything below runs headlessly, and the solver was
+`npm test` — 302 tests. Everything below runs headlessly, and the solver was
 finished and green before any UI existed.
 
 ### The gate: analytic vs quadrature (`tests/rect.test.js`)
@@ -490,19 +490,69 @@ unmagnetised nail. Starting from a **Fibonacci hemisphere** under a random
 per-texel rotation gives `S = 0.034` at 16 flakes, so "no field, no sheen" comes
 out without a fudge.
 
-### Polydispersity is load-bearing
+### Polydispersity, and the glass bead: a property of the rod model
 
 Real pigment varies in size, thickness, aspect ratio and iron loading, so `k`
-varies flake to flake. This is not a cosmetic detail — leaving it out gives
-visibly wrong answers for every moving technique.
+varies flake to flake (`kSpread`, a log-normal sigma of 0.55 by default).
 
-The alignment ODE is **contracting**. With a single `k`, every flake in a texel
-converges onto the same trajectory and stays there; spin a magnet over a
-monodisperse pile and the whole ensemble tracks it in lockstep with one common
-phase lag, staying perfectly ordered. No scatter, no bead. Give the flakes a
-spread of `k` and they fan out in *phase* instead — fast ones keep up, slow ones
-lag, the ensemble smears around the cone the field is sweeping, and the order
-parameter collapses. **That is the glass-bead finish.**
+**In the rod model, the spun bead depends on that spread.** The alignment ODE is
+**contracting**. With a single `k`, every rod in a texel converges onto the same
+trajectory and stays there. Spin a magnet over a monodisperse pile and the whole
+ensemble tracks it in lockstep with one common phase lag, staying perfectly
+ordered: no scatter, no bead. Give the rods a spread of `k` and they fan out in
+*phase* instead. Fast ones keep up, slow ones lag, and the ensemble smears
+around the cone the field is sweeping. The order parameter collapses, and the
+rod model renders that collapse as the bead.
+
+**That mechanism belongs to the rod approximation, not to the pigment.** A rod
+has one easy axis and can only point along the field, so a turning field gives
+it nothing to settle on but a lag. A platelet has an easy *plane*: it only has
+to keep the field somewhere in its face. A field turning in one plane has an
+exact place to settle, with the face normal along the rotation axis. Every
+platelet ends up in that same state whatever its `k`. Polydispersity only
+changes how quickly it gets there.
+
+Measured on both techniques as authored (fast lacquer, 36 × 24 grid, 16 flakes
+per texel), `S` being mean nematic order and *mirror* the fraction of the nail
+where the flakes lie flat to it (`<(n·N)²> > 0.9` for plate normals):
+
+| | rods, `kSpread` 0.55 | rods, `kSpread` 0 | flakes, 0.55 | flakes, 0 |
+|---|---|---|---|---|
+| **spin**, held still | S 1.00 | S 1.00 | S 1.00, mirror 0% | S 1.00, mirror 0% |
+| **spin**, 8 s at 90 rpm | **S 0.62** | S 1.00 | S 1.00, **mirror 46%** | S 1.00, mirror 46% |
+| **circle**, held still | S 0.99 | S 0.99 | S 1.00, mirror 48%* | S 1.00, mirror 48%* |
+| **circle**, 10 s from 16 s | **S 0.39** | **S 0.37** | S 0.99, **mirror 32%** | S 0.99, mirror 36% |
+
+<sub>Spin rows from an unbrushed start (brushed rods give the same numbers;
+brushed flakes start as a mirror everywhere). Circle rows from the fast
+lacquer's brushed start, as shipped. \*Held still, the circle's mirror lies
+away from the centre: the round end over the middle stands the plates up there.</sub>
+
+What that says:
+
+* **Spin, rods:** the bead needs the spread. Remove it and order stays at 1.00.
+* **Spin, flakes:** order never collapses. Instead the normals lock onto the
+  rotation axis, here the nail normal: a mirror covering the middle 6.8 ×
+  14.2 mm, wherever the spinning horseshoe's field lies in the plane of the
+  nail. From an unbrushed start it is complete in about 2 s, with or without
+  the spread (12% of the nail mirrored at 1 s monodisperse, 5% polydisperse,
+  identical from 2 s). It is ordered, bright and broad. It is **not** compact.
+* **Circle, rods:** the low order does not come from the spread either (0.39
+  against 0.37). Order never gets high to begin with: from an unbrushed start
+  it rises from 0.06 to only 0.42 by the end, and from the brushed start from
+  0.26 to 0.39. The circling field keeps a pile in a thickening coat from ever
+  finishing, rather than fanning out an ordered one.
+* **Circle, flakes:** a central 7.6 × 9.8 mm mirror, but the tool does not make
+  it. It is the brushed coat surviving where the circling field turns in the
+  plane, while the edges get combed out of it (100% of the nail mirrored at the
+  start, 33% at the end). From an unbrushed start the same circle leaves no
+  mirror anywhere (centre flatness 0.49).
+
+So the rod explanation (an ensemble scattered by phase lag) and the platelet
+explanation (an ensemble flattened into one sheet) are not two descriptions of
+the same thing. They predict opposite finishes: a diffuse, scattering patch
+against a mirror. The model has no photograph good enough to choose between
+them yet. See [Rods vs flakes](#rods-vs-flakes).
 
 ### Timescales, and why the static model was right all along
 
@@ -545,33 +595,44 @@ window is however long you want — and the effects that depend on lag are
 therefore **unavailable on gel**. Spin a horseshoe over uncured gel and there is
 no bead at all. Both directions are asserted in the tests.
 
-### Being in the window is not enough: you have to lift the tool
+### Lifting the tool: essential for rods, unnecessary for flakes
 
-The window says when a bead can be *made*. It says nothing about whether it
-survives, and measuring that turned up the sharpest practical result here.
+The window says when a bead can be *made*. Whether it survives depends on which
+model is making it.
 
-A bead is a fanned-out ensemble held in place by nothing at all. Stop turning
-but leave the magnet sitting over the nail and its field is still there, so the
-pile simply re-combs — the orientation ODE is contracting, and it converges on
-the static answer as readily as it ever did:
+**Rods.** The rod bead is a fanned-out ensemble held in place by nothing at all.
+Stop turning but leave the magnet over the nail and its field is still there, so
+the pile simply re-combs. The orientation ODE is contracting, and it converges
+on the static answer as readily as it ever did. After the 8 s spin on the fast
+lacquer:
 
-| after the hand stops | tool left in place | tool lifted away |
-|---|---|---|
-| end of the 8 s spin | 0.696 | 0.696 |
-| +1 s | 0.847 | 0.696 |
-| +2 s | 0.958 | 0.696 |
-| **+4 s** | **0.997** | **0.696** |
-| +40 s | 1.000 | 0.696 |
+| after the hand stops | rods, tool left in place | rods, tool lifted | flakes, tool left in place |
+|---|---|---|---|
+| end of the spin | S 0.62 | S 0.62 | mirror 46% |
+| +1 s | 0.93 | 0.62 | 48% |
+| +2 s | 0.99 | 0.62 | 48% |
+| +4 s | **1.00** | 0.62 | 48% |
+| +6 s | 1.00 | 0.62 | **48%** |
 
-**The whole bead is gone in about four seconds.** Drying cannot rescue it
-either: at `startTime = 205 s` the coat does not reach `setViscosity` for
-another **30 seconds**, long after the finish has re-aligned completely.
+**In the rod model the whole bead is gone in two to four seconds**, and drying
+cannot rescue it: the fast lacquer does not set for over a minute. Lifting the
+tool removes the torque entirely, and with no torque a pile stays where it is at
+any viscosity, the same mechanism that makes the multi-step techniques work. So
+both glass-bead techniques take their tool away when the take ends. The tests
+assert it for rods: leaving the tool costs more than 0.2 of order, lifting it
+costs less than 0.001.
 
-Lifting the tool removes the torque entirely, and with no torque a pile stays
-where it is at any viscosity — the same mechanism that makes the multi-step
-techniques work. So both glass-bead techniques now take their tool away when the
-take ends, and it is asserted in the tests: leaving it costs more than 0.2 of
-order, lifting it costs less than 0.001.
+**Flakes do not need it.** The spun flake mirror is not held in place by
+nothing. A plate whose face contains the field is at its *stable* equilibrium,
+and the parked horseshoe's field lies in the face of every flat plate under it.
+Leave it there and the mirror stays (it even grows slightly at the edge).
+The same holds for the circle: parked where the circle ended, 12 mm out, the
+central mirror is unchanged after 6 s (centre flatness 0.996 → 0.995).
+
+That is the clearest test between the two models a user can run. If a spun bead
+on a real nail fades when the tool is left sitting over it and survives when
+the tool is lifted, that is the rod picture. If it survives either way, that is
+the platelet picture.
 
 ### Chaining: one viscosity is doing two jobs
 
@@ -638,9 +699,10 @@ That makes rod-versus-platelet, not chaining, the leading explanation for the
 compact bright mark this section failed to reproduce: it appears where the field
 was strong enough to drive bi-axial orientation, which is a threshold on `|B|`,
 and the region above 85% of peak `|B|` on a nail-sized plate is a compact
-3 × 4 mm patch. Fixing it properly means giving each flake a full orientation
-frame rather than a director, and losing the closed-form solution that makes the
-integrator unconditionally stable. That trade has not been made.
+3 × 4 mm patch. It turned out not to need a full orientation frame: a plate's
+normal obeys the rod equation with the sign flipped, which keeps the closed-form
+integrator. That is `particle: 'flake'`, and the 0/90 switch now prints a
+compact bead with it. See [Rods vs flakes](#rods-vs-flakes).
 
 Two calibration notes fell out of building it:
 
@@ -653,6 +715,40 @@ Two calibration notes fell out of building it:
   perpendicular field does not move at all. It is unstable and real ensembles
   are never sitting on it — there is no rotational Brownian term here to knock
   them off — but it is worth knowing before writing a test that lands on it.
+
+### Rods vs flakes
+
+`polish.particle` chooses the flake shape. **`'rod'` is the default**: one easy
+axis that turns *parallel* to `B`, and every number in this README not marked
+otherwise was taken with it. **`'flake'`** tracks each platelet's face normal,
+which turns *perpendicular* to `B`, with the same rate `k`, so shape is the only
+difference:
+
+```
+dn/dt = -k (B.n) (B - (B.n) n)        tan(theta) = tan(theta_0) exp(+k t)
+```
+
+Under one held field the two give the same finish: a plate only has to put `B`
+in its face, so the normals spread round the ring perpendicular to `B` and the
+pile reflects like a fibre along `B`. They part company when the field
+**direction changes**:
+
+* **0/90 switching** (`switchBead`, flakes): normals converge on `B0 × B90`. A
+  compact mirror where both seams cross, about 1% of the nail, against a
+  full-length band for rods.
+* **Opposite corners** (`opposingCorners`, flakes): the face keeps both
+  directions, and the band through the middle is a sheen rods cannot make.
+* **Spinning and circling** (rods by default): rods scatter, flakes flatten
+  into a mirror, and only rods need the tool lifted. See the two sections
+  above. The glass-bead techniques stay on rods for now, because neither
+  model's bead has been checked against a photograph. The flake spin mirror
+  covers half the nail, which is not what "bead" suggests either.
+
+The platelet model came from a separate project that simulates individual
+platelets in viscous polish on fields exported from this solver, and found the
+0/90 bead first:
+[csci596-magnetic-polish](https://github.com/vinayaktiwariug20/csci596-magnetic-polish).
+It uses the platelet explanation for the glass bead.
 
 ---
 
@@ -680,8 +776,8 @@ faster than any hand can turn a magnet, and only works once the coat has dried
 for minutes (0.92 still against 0.61 spinning at 205 s).
 
 Circling the round end round the nail is the other route, and it does want the
-coat to have started to thicken: order 0.83 if started straight after painting,
-0.42 at 16 s, circling 12 mm out. Every technique except the gel ones now runs
+coat to have started to thicken: order 0.82 if started straight after painting,
+0.39 at 16 s, circling 12 mm out. Every technique except the gel ones now runs
 on the fast lacquer, from the times a real bottle allows.
 
 There is a further prediction here that fell out rather than being put in: spin
@@ -738,6 +834,25 @@ be done right after painting. The refit kept the described window (response
 100 mT field through **80°**. The first fit had used exactly 90°, which landed on
 the equilibrium described above and made a thin polish look as if it set in
 thirty seconds when it was still fully responsive.
+
+**The coat starts flat.** The fast lacquer also starts *brushed*: before any
+magnet, the pigment lies in the plane of the nail with its in-plane direction
+spread evenly, as flake pigment does in any brushed and levelled film. Before,
+every coat started pointing every which way, so an untouched nail had no sheen
+at all; a real one shimmers. Every fast-lacquer technique was re-measured with
+it, and the only numbers that moved are the circling bead's (above) and the
+late end of the descent below.
+
+**An open one: the descent.** Held at 5 cm for three seconds and brought in as
+close as possible at about ten seconds, a real nail shows a velvet *flash* beside
+the cat-eye line at the right angle, which the tool brought straight in and left
+does not give. This model does not reproduce it. At 5 cm the tool's field at the
+nail is 0.3 mT against 160 mT close in, so the far stage changes nothing; a
+slower descent changes nothing either. A yield stress in the polish, rebuilding
+after brushing, was tried and taken out: the idea was that it would stop flakes
+part-way at one shared tilt, but they arrive from every side of the field and
+stop on every side of it, and any yield strong enough to change the result kills
+the working window above first. The cause is still open.
 
 **Halo: a ring, from a field null.** Two bars laid tip-to-base with *like poles
 facing*, so their fields oppose and there is an exact zero between them — the
@@ -1091,14 +1206,15 @@ saturates" is not true, and the linear answer `chi * b` would have been 480 T.
   against any particular polish, and every one is exposed as a slider for that
   reason. Absolute times should be read as "about right", relative ones and the
   scalings (`k ∝ B²/eta`, transport `∝ a²`) as the real content.
-* **Flakes are modelled as nematic rods, not discs.** A platelet strictly has an
-  easy *plane*, not an easy axis. The rod approximation is what makes the
-  closed-form solution possible, and it is **the most consequential assumption
-  in the module** — the industrial literature for this pigment distinguishes
-  mono-axial orientation (static field, one axis constrained) from bi-axial
-  orientation (time-dependent field, the platelet planarised in two), and a rod
-  cannot tell those apart. Any technique that works by *changing the field
-  direction* is therefore under-modelled here. See the chaining section.
+* **Flakes are modelled as nematic rods by default, not discs.** A platelet
+  strictly has an easy *plane*, not an easy axis. This is **the most
+  consequential assumption in the module**: the industrial literature for this
+  pigment distinguishes mono-axial orientation (static field, one axis
+  constrained) from bi-axial orientation (time-dependent field, the platelet
+  planarised in two), and a rod cannot tell those apart. `particle: 'flake'`
+  models the platelet, and the two disagree on every technique that works by
+  *changing the field direction*, the glass bead included. See
+  [Rods vs flakes](#rods-vs-flakes).
 * **No hydrodynamic interaction between flakes.** Each flake responds
   independently. `polish.chaining` adds an optional cooperative term, but note
   the provenance caveat in its section: effect pigment is surface treated to
@@ -1126,7 +1242,7 @@ src/core/      physics + finish, dependency free, runs headless
   presets.js     scene presets (still lifes)
   techniques.js  scenes with motion and a clock
 src/ui/        three.js renderer, shader, GUI
-tests/         297 tests
+tests/         302 tests
 ```
 
 ---
