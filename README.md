@@ -520,8 +520,8 @@ where the flakes lie flat to it (`<(n·N)²> > 0.9` for plate normals):
 |---|---|---|---|---|
 | **spin**, held still | S 1.00 | S 1.00 | S 1.00, mirror 0% | S 1.00, mirror 0% |
 | **spin**, 8 s at 90 rpm | **S 0.62** | S 1.00 | S 1.00, **mirror 46%** | S 1.00, mirror 46% |
-| **circle**, held still | S 0.99 | S 0.99 | S 1.00, mirror 48%* | S 1.00, mirror 48%* |
-| **circle**, 10 s from 16 s | **S 0.39** | **S 0.37** | S 0.99, **mirror 32%** | S 0.99, mirror 36% |
+| **circle**, held still | S 0.97 | S 0.99 | S 1.00, mirror 48%* | S 1.00, mirror 48%* |
+| **circle**, 10 s from 16 s | **S 0.37** | **S 0.37** | S 0.99, **mirror 34%** | S 0.99, mirror 36% |
 
 <sub>Spin rows from an unbrushed start (brushed rods give the same numbers;
 brushed flakes start as a mirror everywhere). Circle rows from the fast
@@ -537,15 +537,15 @@ What that says:
   nail. From an unbrushed start it is complete in about 2 s, with or without
   the spread (12% of the nail mirrored at 1 s monodisperse, 5% polydisperse,
   identical from 2 s). It is ordered, bright and broad. It is **not** compact.
-* **Circle, rods:** the low order does not come from the spread either (0.39
-  against 0.37). Order never gets high to begin with: from an unbrushed start
-  it rises from 0.06 to only 0.42 by the end, and from the brushed start from
-  0.26 to 0.39. The circling field keeps a pile in a thickening coat from ever
+* **Circle, rods:** the low order does not come from the spread either (0.37
+  with it, 0.37 without). Order never gets high to begin with: from an unbrushed start
+  it rises from 0.06 to only 0.38 by the end, and from the brushed start from
+  0.26 to 0.37. The circling field keeps a pile in a thickening coat from ever
   finishing, rather than fanning out an ordered one.
 * **Circle, flakes:** a central 7.6 × 9.8 mm mirror, but the tool does not make
   it. It is the brushed coat surviving where the circling field turns in the
   plane, while the edges get combed out of it (100% of the nail mirrored at the
-  start, 33% at the end). From an unbrushed start the same circle leaves no
+  start, 34% at the end). From an unbrushed start the same circle leaves no
   mirror anywhere (centre flatness 0.49).
 
 So the rod explanation (an ensemble scattered by phase lag) and the platelet
@@ -776,8 +776,8 @@ faster than any hand can turn a magnet, and only works once the coat has dried
 for minutes (0.92 still against 0.61 spinning at 205 s).
 
 Circling the round end round the nail is the other route, and it does want the
-coat to have started to thicken: order 0.82 if started straight after painting,
-0.39 at 16 s, circling 12 mm out. Every technique except the gel ones now runs
+coat to have started to thicken: order 0.77 if started straight after painting,
+0.37 at 16 s, circling 12 mm out. Every technique except the gel ones now runs
 on the fast lacquer, from the times a real bottle allows.
 
 There is a further prediction here that fell out rather than being put in: spin

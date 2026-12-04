@@ -204,16 +204,16 @@ export const TECHNIQUES = {
         + 'the circle. Here it circles 12 mm out, just clear of the nail, 6 mm '
         + 'up. '
         + 'Unlike the spin, this one wants the coat to have started to '
-        + 'thicken. Circled straight after painting it leaves order at 0.82; '
-        + 'started at 16 s, as here, 0.39, against 0.99 for the same tool held '
-        + 'still. A smaller circle at 16 s is weaker: 0.51 at 9 mm, 0.81 at '
-        + '6 mm. Leave it later and the bead gets stronger still (0.33 at '
+        + 'thicken. Circled straight after painting it leaves order at 0.77; '
+        + 'started at 16 s, as here, 0.37, against 0.97 for the same tool held '
+        + 'still. A smaller circle at 16 s is weaker: 0.45 at 9 mm, 0.71 at '
+        + '6 mm. Leave it later and the bead gets stronger still (0.32 at '
         + '20 s), but by then a mistake is close to permanent. '
         + 'As with the spin, the wand is LIFTED at the end of the take. Left '
         + 'where the circle ends, 12 mm out, it re-combs the bead only slowly: '
-        + 'order 0.39 -> 0.44 in two seconds, 0.49 in six. Put down over the '
-        + 'middle of the nail instead, it re-combs much more of it: 0.61 in '
-        + 'two seconds, 0.73 in six.',
+        + 'order 0.37 -> 0.41 in two seconds, 0.46 in six. Put down over the '
+        + 'middle of the nail instead, it re-combs much more of it: 0.56 in '
+        + 'two seconds, 0.67 in six.',
     build: () => ({
       nail: standardNail(),
       magnets: [roundEnd({

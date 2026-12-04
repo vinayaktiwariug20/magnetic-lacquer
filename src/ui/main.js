@@ -968,9 +968,9 @@ function showSwatchTray(on) {
   for (const m of trayMeshes) { scene.remove(m); m.geometry.dispose(); }
   trayMeshes.length = 0;
   if (on) {
-    const piles = swatchPiles({
-      resU: state.view.liveResU, resV: state.view.liveResV, finish: state.finish,
-    });
+    // Coarser than the live grid but four times the flakes per texel: the
+    // bead needs the flakes far more than it needs the texels (see swatch.js).
+    const piles = swatchPiles({ resU: 48, resV: 32, perTexel: 64, finish: state.finish });
     piles.forEach((p, k) => {
       const geo = nailGeometry(p.grid, (k - (piles.length - 1) / 2) * TRAY_PITCH);
       fillNailAttributes(geo, p.grid, p.finish);

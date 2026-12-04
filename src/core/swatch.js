@@ -41,12 +41,17 @@ export const SWATCH_COLUMNS = [
  * @param {object} opts
  * @param {number} opts.resU, opts.resV  grid per nail
  * @param {object} opts.finish           finish params (concentration etc.)
- * @param {number} opts.perTexel         ensemble size for the dynamic columns
+ * @param {number} opts.perTexel         ensemble size for the dynamic columns.
+ *   64 by default, not the live view's 16: under a spun tool each flake
+ *   slips whole turns and ends at an effectively random angle, so 16 per
+ *   texel leave the order noisy and the bead blotchy. Measured blotchiness
+ *   (displayed order against its 7x7 mean): 0.0245 at 16, 0.0091 at 64,
+ *   0.0053 at 256, with the mean order unchanged (0.575 / 0.570 / 0.569).
  * @returns {{key, label, nail, grid, finish}[]}
  */
 export function swatchPiles(opts = {}) {
   const res = { resU: opts.resU ?? 64, resV: opts.resV ?? 44 };
-  const perTexel = opts.perTexel ?? 16;
+  const perTexel = opts.perTexel ?? 64;
   const finishParams = opts.finish ?? {};
 
   return SWATCH_COLUMNS.map((col) => {
