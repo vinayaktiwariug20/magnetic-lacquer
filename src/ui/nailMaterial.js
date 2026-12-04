@@ -261,8 +261,13 @@ void main() {
   gN = normalize(mix(rnd, gN, vOrder));
   gN = normalize(gN + (h2 * 2.0 - 1.0) * uSparkleSpread);
   float present = step(h2.x, 0.35);
+  // A glint is a round flake at a random spot in its cell, not the whole
+  // cell: lighting the cell drew little squares, which read as pixel salt.
+  vec3 local = fract(vWorld * uSparkleDensity) - 0.5 - (h1 - 0.5) * 0.4;
+  float disc = 1.0 - smoothstep(0.22, 0.34, length(local));
+  // Cells per pixel; a disc needs about three pixels across to read as one.
   float cellPx = length(fwidth(vWorld)) * uSparkleDensity;
-  float sparkleVis = present * (1.0 - smoothstep(0.6, 1.6, cellPx)) * uSparkle;
+  float sparkleVis = present * disc * (1.0 - smoothstep(0.3, 0.8, cellPx)) * uSparkle;
   vec3 glintTint = shiftTint(abs(dot(V, gN)));
 
   float ga = max(1e-3, uRoughness * uRoughness);

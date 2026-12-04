@@ -102,6 +102,9 @@ export const LOOK_PRESETS = {
       // reflect.
       envRefl: 1.3,
       sparkle: 1,
+      // Fewer, larger glints: at 14 per mm they read as pixel noise in
+      // renders, against the fine but distinct grain of real swatches.
+      sparkleDensity: 7,
     },
     // From the best render in the session that tuned it: a softbox for the
     // main light, and a soft fill behind and to the side that the tilted
@@ -134,7 +137,7 @@ export const LOOK_PRESETS = {
       glitter: 0.3,
       envRefl: 1.1,
       sparkle: 1.3,
-      sparkleDensity: 22,
+      sparkleDensity: 10,
       sparkleSpread: 0.45,
       jelly: 0.3,
     },

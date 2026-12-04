@@ -21,6 +21,7 @@ import { solveSoftIron, voxelize, SOFT_IRON } from '../core/softIron.js';
 import { computeFinish, sampleGrid, DEFAULT_FINISH } from '../core/finish.js';
 import { PRESETS, PRESET_KEYS } from '../core/presets.js';
 import { TECHNIQUES, TECHNIQUE_KEYS } from '../core/techniques.js';
+import { swatchPiles } from '../core/swatch.js';
 import { findSnap } from '../core/snap.js';
 import {
   lightPosition, lightParamAt, stepLight, fixedLightPosition,
@@ -102,6 +103,8 @@ const state = {
     magnetOpacity: 1,
     unwrapView: 'head-on',   // 'head-on' | 'camera'
     showFinger: true,
+    // Four nails side by side, one per treatment, like a row of a swatch tray.
+    swatchTray: false,
     unwrapChannel: 'shaded',
   },
   preset: 'catEye',
@@ -721,12 +724,18 @@ renderer.domElement.addEventListener('wheel', (e) => {
 // Building
 // ---------------------------------------------------------------------------
 
-function rebuildNailGeometry(res) {
-  solveRes = res ?? solveRes ?? { u: state.view.resU, v: state.view.resV };
-  grid = buildNailGrid({ ...state.nail, resU: solveRes.u, resV: solveRes.v });
-
+/**
+ * A nail mesh's geometry, with every per-texel attribute the shader reads.
+ * dx shifts it sideways, for the swatch tray.
+ */
+function nailGeometry(grid, dx = 0) {
+  let pos = grid.position;
+  if (dx) {
+    pos = new Float32Array(grid.position);
+    for (let i = 0; i < grid.count; i++) pos[i * 3] += dx;
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(grid.position, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(grid.normal, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(grid.uv, 2));
   geo.setAttribute('aChain', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
@@ -743,7 +752,14 @@ function rebuildNailGeometry(res) {
   geo.setAttribute('aChainDiag', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
   geo.setAttribute('aChainOff', new THREE.BufferAttribute(new Float32Array(grid.count * 3), 3));
   geo.setIndex(new THREE.BufferAttribute(grid.index, 1));
+  return geo;
+}
 
+function rebuildNailGeometry(res) {
+  solveRes = res ?? solveRes ?? { u: state.view.resU, v: state.view.resV };
+  grid = buildNailGrid({ ...state.nail, resU: solveRes.u, resV: solveRes.v });
+
+  const geo = nailGeometry(grid);
   if (nailMesh) { scene.remove(nailMesh); nailMesh.geometry.dispose(); }
   nailMesh = new THREE.Mesh(geo, nailMat);
   nailMesh.name = 'nail';
@@ -893,8 +909,16 @@ function solve() {
   finish = computeFinish(grid, faces, params);
   const ms = performance.now() - t0;
 
-  // Push per-texel results into the shader attributes.
-  const g = nailMesh.geometry;
+  fillNailAttributes(nailMesh.geometry, grid, finish);
+
+  updateReadouts(ms, faces, posed);
+  updateFieldLines(faces, posed);
+  redrawUnwrapped();
+  dirty = false;
+}
+
+/** Push one finish's per-texel results into a nail geometry's attributes. */
+function fillNailAttributes(g, grid, finish) {
   g.attributes.aChain.array.set(finish.chain);
   g.attributes.aTilt.array.set(finish.tilt);
   g.attributes.aConc.array.set(finish.conc);
@@ -928,11 +952,40 @@ function solve() {
   for (const k of ['aChain', 'aTilt', 'aConc', 'aOrder', 'aBnorm', 'aPlateDiag', 'aPlateOff', 'aBiax', 'aChainDiag', 'aChainOff']) {
     g.attributes[k].needsUpdate = true;
   }
+}
 
-  updateReadouts(ms, faces, posed);
-  updateFieldLines(faces, posed);
-  redrawUnwrapped();
-  dirty = false;
+// ---------------------------------------------------------------------------
+// Swatch tray
+// ---------------------------------------------------------------------------
+
+// Four nails in a row - unmagnetised, line, velvet, glass bead - sharing the
+// nail material, so the look and every light apply to all of them, exactly as
+// one bottle on a real swatch tray. The piles come from core/swatch.js.
+const trayMeshes = [];
+const TRAY_PITCH = 18; // mm between nail centres
+
+function showSwatchTray(on) {
+  for (const m of trayMeshes) { scene.remove(m); m.geometry.dispose(); }
+  trayMeshes.length = 0;
+  if (on) {
+    const piles = swatchPiles({
+      resU: state.view.liveResU, resV: state.view.liveResV, finish: state.finish,
+    });
+    piles.forEach((p, k) => {
+      const geo = nailGeometry(p.grid, (k - (piles.length - 1) / 2) * TRAY_PITCH);
+      fillNailAttributes(geo, p.grid, p.finish);
+      const mesh = new THREE.Mesh(geo, nailMat);
+      mesh.name = `swatch ${p.label}`;
+      scene.add(mesh);
+      trayMeshes.push(mesh);
+    });
+    gizmo.detach();
+  }
+  // The scene being edited steps aside while the tray is up.
+  if (nailMesh) nailMesh.visible = !on;
+  if (fingerMesh) fingerMesh.visible = !on && state.view.showFinger;
+  for (const mesh of magnetMeshes.values()) mesh.visible = !on;
+  if (!on) rebuildMagnetMeshes();
 }
 
 // ---------------------------------------------------------------------------
@@ -1560,6 +1613,8 @@ function rebuildGUI() {
   fv.add(state.view, 'snap').name('snap magnets together');
   fv.add(state.view, 'magnetOpacity', 0, 1, 0.01).name('magnet opacity')
     .onChange(applyMagnetOpacity);
+  fv.add(state.view, 'swatchTray').name('swatch tray: 4 treatments')
+    .onChange((on) => showSwatchTray(on));
   fv.add(state.view, 'showFinger').name('show finger')
     .onChange(() => { if (fingerMesh) fingerMesh.visible = state.view.showFinger; });
   fv.add(state.view, 'showFieldLines').name('show field lines').onChange(markDirty);
@@ -1675,6 +1730,11 @@ const CONTROL_HELP = {
     + 'with a symmetry axis (the halo) ignores a circling light and only '
     + 'answers an elliptical one.',
   'ellipse turn (rad)': 'Turns the elliptical path in the horizontal plane. No effect at aspect 1, where the path is already a circle.',
+  'swatch tray: 4 treatments':
+    'Four nails side by side in the current look and lights, left to right: '
+    + 'unmagnetised (brushed, no magnet), line (cat-eye bar), velvet, and '
+    + 'glass bead (spun) - the columns of a real swatch tray, to compare a '
+    + 'row against. The scene you are editing is hidden while it is on.',
   'unwrapped viewpoint': 'Whether the flat map is drawn head-on or from where the camera currently is.',
 };
 
