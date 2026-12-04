@@ -210,8 +210,10 @@ export const TECHNIQUES = {
         + '6 mm. Leave it later and the bead gets stronger still (0.33 at '
         + '20 s), but by then a mistake is close to permanent. '
         + 'As with the spin, the wand is LIFTED at the end of the take. Left '
-        + 'sitting there it re-combs much of the bead even this late: order '
-        + '0.39 -> 0.61 in two seconds, 0.73 in six.',
+        + 'where the circle ends, 12 mm out, it re-combs the bead only slowly: '
+        + 'order 0.39 -> 0.44 in two seconds, 0.49 in six. Put down over the '
+        + 'middle of the nail instead, it re-combs much more of it: 0.61 in '
+        + 'two seconds, 0.73 in six.',
     build: () => ({
       nail: standardNail(),
       magnets: [roundEnd({
