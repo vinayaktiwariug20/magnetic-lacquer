@@ -20,7 +20,7 @@ const STACKABLE = new Set(['box', 'cylinder']);
 export function axialHalfExtent(m) {
   if (m.type === 'cylinder') return m.size.height * 0.5;
   if (m.type === 'box') return m.size.sz * 0.5;
-  if (m.type === 'array') return m.size.height * 0.5;
+  if (m.type === 'array' || m.type === 'lightning') return m.size.height * 0.5;
   return m.size.yoke + m.size.legLength;
 }
 
@@ -29,6 +29,9 @@ export function faceRadius(m) {
   if (m.type === 'cylinder') return m.size.radius;
   if (m.type === 'box') return Math.max(m.size.sx, m.size.sy) * 0.5;
   if (m.type === 'array') return Math.max(m.size.nx * m.size.cellX, m.size.ny * m.size.cellY) * 0.5;
+  if (m.type === 'lightning') {
+    return Math.max(2 * m.size.barX + m.size.gap, m.size.barY + m.size.stagger) * 0.5;
+  }
   return m.size.gap * 0.5;
 }
 

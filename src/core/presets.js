@@ -91,6 +91,46 @@ export const PRESETS = {
     }),
   },
 
+  lightning: {
+    label: 'Lightning wand (two staggered bars)',
+    // Matched against outdoor photos, so it opens lit like one.
+    look: 'indigoSunlight',
+    note: 'The small end of a two-ended cat-eye wand: two short bars side by '
+        + 'side, slid past each other until only their tips overlap (sizes '
+        + 'taken off a real wand). Each bar is magnetised ACROSS its width, so '
+        + 'each is a little cat-eye wand of its own and draws its own straight '
+        + 'line down its middle. Staggered, the two lines are parallel and '
+        + 'offset, and where the tips overlap the field carries the line '
+        + 'across from one to the other: segment, step, segment - the '
+        + 'lightning bolt. Switch the bars to `thickness` magnetisation and '
+        + 'the same pair draws only one soft S-curve, which is how you can '
+        + 'tell real lightning tools are built the first way. HEIGHT sets how '
+        + 'sharp the step is: square when held close, a gentle diagonal by '
+        + '4-5 mm. The scene opens as it was done on a real nail: wand face '
+        + 'down (which mirrors the stagger), bars along the nail turned 25 '
+        + 'degrees clockwise, 1 mm off, a little toward the free edge - and '
+        + 'lit by a small hard source like the sun, which keeps the line '
+        + 'thin. The `in shade` look shows the same nail out of the sun.',
+    build: () => ({
+      nail: standardNail(),
+      magnets: [createMagnet({
+        type: 'lightning',
+        name: 'lightning wand',
+        // Stagger negative: the wand is pressed FACE DOWN, which mirrors the
+        // bars relative to how they look in the hand. Matched against photos:
+        // only the mirrored layout puts the bolt's upper segment on the
+        // free-edge-right, as it lands on the nail.
+        size: { stagger: -7 },
+        // Held as on a real nail this was matched against: bars running
+        // cuticle to free edge, turned 20-30 degrees clockwise (seen from
+        // above), close enough to step the line - 1 mm above the polish -
+        // and a little past the middle, toward the free edge.
+        position: [0, 1.5, 2.5],
+        quaternion: quatFromAxisAngle([0, 0, 1], -25 * Math.PI / 180),
+      })],
+    }),
+  },
+
   catEyeAcross: {
     label: 'Cat eye, seam turned across the nail',
     note: 'The same wand rotated a quarter turn. Nothing else changed - but the '

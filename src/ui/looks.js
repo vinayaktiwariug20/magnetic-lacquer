@@ -148,6 +148,72 @@ export const LOOK_PRESETS = {
       ],
     },
   },
+  indigoSunlight: {
+    label: 'Indigo cat eye in sunlight (matched to photos)',
+    // The indigo duochrome, but lit by the SUN rather than a softbox: one
+    // small, hard source and no big fill. That, not the field, is what makes
+    // a line in an outdoor photo thin and crisp - a broad source smears every
+    // flake's highlight over a wide band. Matched by eye against three photos
+    // of a lightning-wand nail taken outdoors: near-black navy base, a
+    // blue-violet line, white sparkle, very little pink.
+    values: {
+      baseColor: '#16113f',
+      flakeColor: '#120d38',
+      sheenColor: '#6f7fff',
+      shiftColor: '#9a5cff',
+      shift: 0.45,
+      shiftAngle: 20,
+      sheenExp: 26,
+      sheenGain: 1.7,
+      coverage: 0.85,
+      ambient: 0.12,
+      clearcoat: 0.7,
+      roughness: 0.06,
+      glitter: 0.3,
+      envRefl: 0.3,
+      sparkle: 1.6,
+      sparkleDensity: 10,
+      sparkleSpread: 0.45,
+      jelly: 0.2,
+    },
+    lighting: {
+      main: { size: 0, intensity: 1.5 },
+      extra: [],
+    },
+  },
+  indigoShade: {
+    label: 'Indigo cat eye in shade (matched to photos)',
+    // The same polish as indigoSunlight, out of the sun: lit by open sky, one
+    // big soft source and no hard one. The line widens and softens and the
+    // purple half of the duochrome shows more - because a broad source lets
+    // flakes over a wider range of tilts send light to the eye, not because
+    // anything on the nail changed. Matched by eye against shade photos of
+    // the same lightning-wand nail.
+    values: {
+      baseColor: '#16113f',
+      flakeColor: '#120d38',
+      sheenColor: '#6f7fff',
+      shiftColor: '#9a5cff',
+      shift: 0.75,
+      shiftAngle: 20,
+      sheenExp: 18,
+      sheenGain: 1.7,
+      coverage: 0.85,
+      ambient: 0.12,
+      clearcoat: 0.7,
+      roughness: 0.06,
+      glitter: 0.3,
+      envRefl: 0.3,
+      sparkle: 1.6,
+      sparkleDensity: 10,
+      sparkleSpread: 0.45,
+      jelly: 0.2,
+    },
+    lighting: {
+      main: { size: 60, intensity: 1.6 },
+      extra: [],
+    },
+  },
   galaxy: {
     label: 'Black galaxy, blue-to-pink shift',
     values: {

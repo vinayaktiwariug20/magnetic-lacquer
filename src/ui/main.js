@@ -1310,7 +1310,9 @@ for (const key of PRESET_KEYS) {
   presetSel.appendChild(o);
 }
 
-function loadScene({ nail, magnets, note, showFinger = true, unwrapChannel = 'shaded' }) {
+function loadScene({
+  nail, magnets, note, showFinger = true, unwrapChannel = 'shaded', look = null,
+}) {
   state.nail = nail;
   state.magnets = magnets;
   presetNote.textContent = note;
@@ -1321,6 +1323,14 @@ function loadScene({ nail, magnets, note, showFinger = true, unwrapChannel = 'sh
   // looks broken. Its note used to say "watch the |B| channel" and nothing
   // switched to it. A scene that needs a particular channel now asks for it.
   state.view.unwrapChannel = unwrapChannel;
+  // Likewise a scene matched against a photo opens in the look it was
+  // matched with. Scenes that name none leave the current look alone.
+  if (look && LOOK_PRESETS[look]) {
+    state.lookPreset = look;
+    Object.assign(state.look, lookFor(look));
+    applyLookLighting(LOOK_PRESETS[look].lighting);
+    syncMaterial();
+  }
 
   select(null);
   solveRes = null;
@@ -1344,7 +1354,7 @@ function loadPreset(key) {
   presetSel.value = key;
   loadScene({
     ...p.build(), note: p.note, showFinger: p.finger !== false,
-    unwrapChannel: p.unwrapChannel,
+    unwrapChannel: p.unwrapChannel, look: p.look,
   });
 }
 
@@ -1775,6 +1785,8 @@ function buildMagnetControls() {
   magnetFolder.add(actions, 'duplicate').name('duplicate selected');
   magnetFolder.add({ iron: () => addIron() }, 'iron').name('+ add iron piece');
   magnetFolder.add({ wire: () => addWire() }, 'wire').name('+ add steel wire (V, draws a heart)');
+  magnetFolder.add({ bolt: () => addLightning() }, 'bolt')
+    .name('+ add lightning wand (staggered bars)');
   magnetFolder.add(actions, 'remove').name('delete selected');
   magnetFolder.add({ hand: () => toggleFreeHand() }, 'hand')
     .name('✋ steer selected by hand (H)');
@@ -1840,6 +1852,22 @@ function buildMagnetControls() {
       f.add(s, 'depth', 1, 30, 0.5).name('depth').onChange(geoChanged);
       f.add(s, 'gap', 2, 40, 0.5).name('gap').onChange(geoChanged);
       f.add(s, 'yoke', 1, 20, 0.5).name('yoke').onChange(geoChanged);
+    } else if (m.type === 'lightning') {
+      f.add(s, 'barX', 0.5, 10, 0.25).name('bar width').onChange(geoChanged);
+      f.add(s, 'barY', 1, 30, 0.5).name('bar length').onChange(geoChanged);
+      f.add(s, 'height', 0.5, 20, 0.5).name('thickness (magnetised)').onChange(geoChanged);
+      f.add(s, 'gap', 0, 8, 0.25).name('gap between bars').onChange(geoChanged);
+      f.add(s, 'stagger', -20, 20, 0.25).name('stagger (0 = plain; - = mirrored)')
+        .onChange(geoChanged);
+      f.add(s, 'magnetised', ['width', 'thickness']).name('bars magnetised across')
+        .onChange((v) => {
+          // Each mode's useful pairing: width-magnetised bars the same way
+          // round, thickness-magnetised ones with opposite poles up.
+          s.samePoles = v === 'width';
+          geoChanged();
+          rebuildGUI();
+        });
+      f.add(s, 'samePoles').name('both bars the same way round').onChange(geoChanged);
     } else if (m.type === 'array') {
       f.add(s, 'nx', 1, 16, 1).name('cells X').onChange(geoChanged);
       f.add(s, 'ny', 1, 16, 1).name('cells Y').onChange(geoChanged);
@@ -1988,6 +2016,23 @@ function addWire() {
   markDirty();
 }
 
+/**
+ * The "lightning" end of a cat-eye wand: two short bars, opposite poles up,
+ * staggered so the seam between them - and the bright line - zig-zags. Held
+ * close above the nail, as the tool is used.
+ */
+function addLightning() {
+  const c = nailCentre(state.nail);
+  state.magnets.push(createMagnet({
+    type: 'lightning',
+    name: 'lightning wand',
+    position: [c.p[0], c.p[1], c.p[2] + 4],
+  }));
+  rebuildMagnetMeshes();
+  rebuildGUI();
+  markDirty();
+}
+
 function duplicateMagnet(m) {
   if (!m) return;
   state.magnets.push(createMagnet({
@@ -2120,4 +2165,7 @@ window.__app = {
   get freeHand() { return freeHand; },
   get modifiers() { return { alt: altHeld, ctrl: ctrlHeld }; },
   setFreeHand,
+  // So a view can be set up exactly, e.g. to match a photo's angle.
+  camera,
+  orbit,
 };

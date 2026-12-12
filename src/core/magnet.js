@@ -30,7 +30,7 @@ let nextId = 1;
 
 export const MAGNET_TYPES = [
   'box', 'cylinder', 'sphere', 'ring', 'horseshoe', 'array', 'halbachCylinder',
-  'wire',
+  'wire', 'lightning',
 ];
 
 export const DEFAULT_BR = 1.3;
@@ -74,6 +74,19 @@ export function defaultSize(type) {
       // A bent steel wire. Sized like the tools actually sold: a shape about a
       // nail wide, in wire around a millimetre thick.
       return { shape: 'heart', scale: 11, thickness: 1.2 };
+    case 'lightning':
+      // The "lightning" end of a two-ended cat-eye wand: two small bars side
+      // by side, slid past each other along their length.
+      // Measured off a real wand against its 20 mm main bar: 8 x 3 mm bars,
+      // 2 mm apart, staggered so far that only their tips overlap. Each bar is
+      // magnetised across its width (a cat-eye bar of its own), both the same
+      // way round: that is what draws a lightning bolt - two straight parallel
+      // segments and a sharp step between them - as on real nails. Magnetised
+      // through the thickness instead, the pair draws one soft S-curve.
+      return {
+        barX: 3, barY: 8, height: 3, gap: 2, stagger: 7,
+        magnetised: 'width', samePoles: true,
+      };
     case 'ring':
       return { outerRadius: 9, innerRadius: 4, height: 4 };
     case 'halbachCylinder':
@@ -286,6 +299,39 @@ export function magnetParts(m) {
       ];
     }
 
+    case 'lightning': {
+      // Two bars separated along X and staggered along Y. See the width case
+      // just below for the default. Magnetised through their thickness
+      // instead, with opposite poles up: where they overlap, the seam between them is a short straight
+      // run down the middle - the cat-eye line. Past the overlap each bar's
+      // free end has the other pole beside it only diagonally, so the seam,
+      // and the bright line with it, turns a corner at each end: a Z, the
+      // lightning bolt. Stagger 0 is just a split cat-eye wand.
+      const dims = { sx: s.barX, sy: s.barY, sz: s.height };
+      const x = (s.barX + s.gap) * 0.5;
+      const y = s.stagger * 0.5;
+      if (s.magnetised === 'width') {
+        // Each bar magnetised ACROSS its width, N and S side by side on the
+        // face it shows the nail. Then each bar is a cat-eye wand of its own
+        // and draws its own straight line down its middle; staggered, the two
+        // lines are parallel and offset, and join with a step where the tips
+        // overlap. samePoles: both bars' N on the same side.
+        const d2 = s.samePoles ? sgn : -sgn;
+        return [
+          { kind: 'box', offset: [-x, y, 0], quat: quatIdentity(), mdir: [sgn, 0, 0], dims, sign: 1 },
+          { kind: 'box', offset: [x, -y, 0], quat: quatIdentity(), mdir: [d2, 0, 0], dims, sign: 1 },
+        ];
+      }
+      return [
+        { kind: 'box', offset: [-x, y, 0], quat: quatIdentity(), dims, sign: sgn },
+        // samePoles: both bars present the same pole. The seam is gone - the
+        // field stands straight up between them - and each bar draws its own
+        // arc round its outside instead: two hooks, no continuous bolt.
+        { kind: 'box', offset: [x, -y, 0], quat: quatIdentity(), dims,
+          sign: s.samePoles ? sgn : -sgn },
+      ];
+    }
+
     case 'array': {
       // A pre-patterned polish tool: a tiled grid of small magnets with
       // alternating polarity, which is what produces striped / chequered
@@ -467,7 +513,7 @@ export function poleCenters(m) {
   else if (m.type === 'cylinder' || m.type === 'ring'
       || m.type === 'halbachCylinder') h = m.size.height * 0.5;
   else if (m.type === 'box') h = m.size.sz * 0.5;
-  else if (m.type === 'array') h = m.size.height * 0.5;
+  else if (m.type === 'array' || m.type === 'lightning') h = m.size.height * 0.5;
   else h = m.size.yoke + m.size.legLength; // horseshoe: pole tips
 
   return {
@@ -542,6 +588,8 @@ export function magnetExtents(m) {
         (s.yoke + s.legLength) * 0.5];
     case 'array':
       return [s.nx * s.cellX * 0.5, s.ny * s.cellY * 0.5, s.height * 0.5];
+    case 'lightning':
+      return [s.barX + s.gap * 0.5, (s.barY + s.stagger) * 0.5, s.height * 0.5];
     default: return [1, 1, 1];
   }
 }
