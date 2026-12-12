@@ -25,7 +25,7 @@ that depend on *moving* the tool, and to say when they will and will not work.
 
 ```
 npm install
-npm test      # 317 tests: field solver, finish model, dynamics, validation
+npm test      # 326 tests: field solver, finish model, dynamics, validation
 npm run dev   # http://localhost:5173
 ```
 
@@ -129,7 +129,7 @@ sets the interactive resolution ceiling.
 
 ## Validation
 
-`npm test` — 317 tests. Everything below runs headlessly, and the solver was
+`npm test` — 326 tests. Everything below runs headlessly, and the solver was
 finished and green before any UI existed.
 
 ### The gate: analytic vs quadrature (`tests/rect.test.js`)
@@ -802,6 +802,39 @@ The S only survives because the second corner does not erase the first, and
 that is a property of the polish — see below. On thin polish the same script
 leaves only the second corner's arc.
 
+**Dragon eye, by drawing and then erasing.** A cat-eye line that stops short of
+both ends of the nail and tapers to a point, like a reptile's pupil. The bar end
+lays an ordinary lengthwise line for 2 s and is taken away. At 6 s it comes back
+turned *crosswise* past the tip, its near edge level with the free edge, for 2 s,
+and at 9 s the same at the cuticle end. That near pole stands the flakes up over
+each end of the nail, which goes dark and cuts the line off.
+
+How far the magnet's edge reaches over the nail sets the length of the slit, and
+being late lengthens it:
+
+| crosswise magnet edge | slit, rods | slit, flakes |
+|---|---|---|
+| 1 mm short of the nail end | 6.9 mm | 6.1 mm |
+| level (as shipped) | 4.8 mm | 4.3 mm |
+| 1 mm over the nail | 3.5 mm | 3.0 mm |
+| level, started at 18 s instead of 6 | 14.7 mm | 6.9 mm |
+
+![Five nails, the slit getting shorter from left to right, in both flake
+models](media/dragon-eye-set.png)
+
+*The edge going from 1 mm short to 1 mm over in half-millimetre steps. Top row
+rods, bottom row flakes.*
+
+Both particle shapes agree on the slit and disagree on the background: near black
+for rods, a soft glow with a dark almond round the slit for flakes. It was
+designed here, not copied from a photograph, and **has not been checked on a real
+nail**. It needs the fast lacquer: on gel, rods leave a band across the nail.
+
+The crosswise holds are authored 0.5 mm off centre and turned 4°. Dead centre and
+perfectly square, the field meets the middle of the line at exactly 90°, the
+torque-free equilibrium described above, and rods keep a hairline that no hand
+could leave.
+
 **Locality is a property of the polish, not the tool.** This one was a
 correction to what I had first written. It is tempting to think that removing
 the bar is what protects the first half of the pattern — and with *every* magnet
@@ -1057,7 +1090,7 @@ magnets.
   per-stop lift and turn — plus an in-hand window, so a tool can be picked up
   and put down mid-take.
 * **Techniques**: the settle control, glass bead by spinning and by circling,
-  the two-stage S-curve, pulling a wide field into a tight line as it sets, the
+  the two-stage S-curve, the dragon eye, pulling a wide field into a tight line as it sets, the
   halo — a ring from an opposed pair's field null — and the same S-curve on gel
   for comparison.
 * **Readouts**: `|B|` at centre, min/max/mean, spread %, mean tilt from normal
@@ -1242,7 +1275,7 @@ src/core/      physics + finish, dependency free, runs headless
   presets.js     scene presets (still lifes)
   techniques.js  scenes with motion and a clock
 src/ui/        three.js renderer, shader, GUI
-tests/         317 tests
+tests/         326 tests
 ```
 
 ---

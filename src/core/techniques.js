@@ -266,6 +266,58 @@ export const TECHNIQUES = {
     }),
   },
 
+  dragonEye: {
+    label: 'Dragon eye: a floating slit, pointed at both ends',
+    duration: 13,
+    startTime: 0,
+    polish: { ...POLISH_PRESETS.fastLacquer.values },
+    note: 'A cat-eye line that stops short of both ends of the nail and tapers '
+        + 'to a point, like a reptile\'s pupil. The bar end is used twice over: '
+        + 'first to draw, then to erase. Straight after painting it lays an '
+        + 'ordinary lengthwise line for two seconds and is taken away. At six '
+        + 'seconds it comes back CROSSWISE, past the tip, with the near edge of '
+        + 'the magnet level with the free edge, for two seconds; then the same '
+        + 'at the cuticle end. Over the ends of the nail that near pole stands '
+        + 'the flakes up and they go dark, so the line is cut off at both ends. '
+        + 'THE OVERLAP SETS THE LENGTH. Measured on this 16 mm nail: magnet '
+        + 'edge 1 mm short of the nail end, a slit 6-7 mm long; level with it, '
+        + 'as here, 4-5; 1 mm over the nail, about 3. Much further over and, '
+        + 'with rods, a glow spreads sideways into a T. '
+        + 'BEING LATE MAKES IT LONGER, because the coat resists the eraser '
+        + 'more and more. Started at 18 s instead of 6, rods keep the line '
+        + 'almost end to end and flakes a 7 mm slit. It needs a lacquer that '
+        + 'stiffens early: on gel or a slow polish, rods leave a band across '
+        + 'the nail instead. '
+        + 'The two crosswise holds are 0.5 mm off centre and turned 4 degrees, '
+        + 'as a hand would. Dead centre and perfectly square, the field meets '
+        + 'the middle of the line at exactly 90 degrees, where a rod feels no '
+        + 'torque, and a hairline survives that no hand could leave. '
+        + 'Both particle shapes give the slit (switch it under Polish '
+        + 'properties), but not the same background: near black with rods, a '
+        + 'soft glow with a dark almond round the slit with flakes. Designed '
+        + 'in this sandbox and not yet checked against a real nail.',
+    build: () => ({
+      nail: standardNail(),
+      magnets: [
+        barEnd({ name: 'wand, bar end, lengthwise', active: [0, 2] }),
+        // The nail ends 8 mm from its middle and the wand is 7 mm from seam
+        // to edge, so 15 mm puts its near edge level with the nail's end.
+        barEnd({
+          name: 'wand, crosswise past the tip',
+          position: [0.5, 15, 7],
+          quaternion: quatFromAxisAngle([0, 0, 1], (94 * Math.PI) / 180),
+          active: [6, 8],
+        }),
+        barEnd({
+          name: 'wand, crosswise at the cuticle',
+          position: [0.5, -15, 7],
+          quaternion: quatFromAxisAngle([0, 0, 1], (94 * Math.PI) / 180),
+          active: [9, 11],
+        }),
+      ],
+    }),
+  },
+
   wideThenTight: {
     label: 'Pull the line tighter as it sets',
     duration: 16,

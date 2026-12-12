@@ -747,3 +747,101 @@ describe('the S-curve is two arcs, and needs a lacquer that is thick to a turnin
     expect(r.cuticle).toBeLessThan(-1.5);
   });
 });
+
+describe('the dragon eye is a slit that stops short of both ends', () => {
+  const T = TECHNIQUES.dragonEye;
+  const E = 26;
+
+  /**
+   * The bright stretch down the middle of the nail, with the eye and the light
+   * both straight above every texel. `length`, `tipGap` and `cuticleGap` are
+   * mm along the nail; `widest` is the most bright texels in any row, in mm.
+   * Measured on displayReduce, as the app draws it.
+   *
+   * @param {number} o.over     mm the crosswise magnet edge reaches over the nail
+   * @param {number} o.startAt  when the first crosswise hold starts, s
+   * @param {boolean} o.line    false leaves out the lengthwise line
+   */
+  const slit = ({ particle, over = 0, startAt = 6, polish = T.polish, line = true }) => {
+    const { nail, magnets } = T.build();
+    const erasers = magnets.slice(1).map((m) => ({
+      ...m,
+      position: [m.position[0], m.position[1] - Math.sign(m.position[1]) * over, m.position[2]],
+      active: m.active.map((t) => t + startAt - 6),
+    }));
+    const { flakes, grid } = play({
+      nail,
+      magnets: line ? [magnets[0], ...erasers] : erasers,
+      polish: { ...polish, particle },
+      startTime: T.startTime,
+      duration: T.duration + startAt - 6,
+    });
+    const d = displayReduce(flakes, grid, particle);
+    const f = computeFinish(grid, buildFaces([]), {
+      director: d.director, order: d.order,
+      ...(particle === 'flake' ? { plate: d.plate, biax: d.biax } : {}),
+    });
+    const light = (i) => {
+      const n = [0, 1, 2].map((k) => grid.normal[i * 3 + k]);
+      const l = Math.hypot(...n);
+      const along = (a) => Math.abs(
+        n[0] * a[i * 3] + n[1] * a[i * 3 + 1] + n[2] * a[i * 3 + 2],
+      ) / l;
+      const c = along(f.chain);
+      const bi = f.biax[i];
+      const mirror = along(f.plate) ** (1 / (1 / (4 * E) + 0.25 * (1 - bi)));
+      return f.order[i] * ((1 - bi) * Math.max(0, 1 - 2 * c * c) ** E + bi * mirror);
+    };
+    const BRIGHT = 0.35;
+    const rows = Array.from({ length: grid.nu }, (_, iu) => (
+      Array.from({ length: grid.nv }, (__, iv) => light(iu * grid.nv + iv))));
+    const centre = rows.map((r) => r[Math.floor(grid.nv / 2)]);
+    // Grow outward from the brightest spot in the middle half of the nail, so
+    // a glow at the far ends is not mistaken for part of the slit.
+    const q = Math.floor(grid.nu / 4);
+    let from = q;
+    for (let iu = q; iu < grid.nu - q; iu++) if (centre[iu] > centre[from]) from = iu;
+    let to = from;
+    while (centre[from - 1] > BRIGHT) from--;
+    while (centre[to + 1] > BRIGHT) to++;
+    const mm = nail.length / grid.nu;
+    return {
+      length: (to - from + 1) * mm,
+      cuticleGap: from * mm,
+      tipGap: (grid.nu - 1 - to) * mm,
+      widest: Math.max(...rows.map((r) => r.filter((v) => v > BRIGHT).length))
+        * (nail.width / grid.nv),
+    };
+  };
+
+  it.each(['rod', 'flake'])('floats in the middle of the nail, narrow: %s', (particle) => {
+    // Measured when written: 4.8 mm for rods, 4.3 for flakes.
+    const s = slit({ particle });
+    expect(s.length).toBeGreaterThan(3.5);
+    expect(s.length).toBeLessThan(6);
+    expect(s.tipGap).toBeGreaterThan(4);
+    expect(s.cuticleGap).toBeGreaterThan(4);
+    expect(s.widest).toBeLessThan(2);
+  });
+
+  it.each(['rod', 'flake'])('more overlap makes a shorter slit: %s', (particle) => {
+    const [short, level, over] = [-1, 0, 1].map((o) => slit({ particle, over: o }).length);
+    expect(short).toBeGreaterThan(level + 0.8);
+    expect(level).toBeGreaterThan(over + 0.8);
+  });
+
+  it('done late, the coat resists the eraser and the slit comes out longer', () => {
+    expect(slit({ particle: 'rod', startAt: 18 }).length).toBeGreaterThan(12);
+    const flake = slit({ particle: 'flake', startAt: 18 });
+    expect(flake.length).toBeGreaterThan(slit({ particle: 'flake' }).length + 1.5);
+    expect(flake.length).toBeLessThan(9);
+  });
+
+  it('on gel, rods leave a band across the nail instead', () => {
+    expect(slit({ particle: 'rod', polish: { kind: 'gel' } }).widest).toBeGreaterThan(8);
+  });
+
+  it.each(['rod', 'flake'])('the erasers alone do not make a slit: %s', (particle) => {
+    expect(slit({ particle, line: false }).widest).toBeGreaterThan(8);
+  });
+});
