@@ -218,6 +218,16 @@ void main() {
   tt = vec3(dot(tc0, tt), dot(tc1, tt), dot(tc2, tt));
   tt = vec3(dot(tc0, tt), dot(tc1, tt), dot(tc2, tt));
   vec3 T = length(tt) > 1e-8 ? normalize(tt) : normalize(vChain + vec3(1e-6));
+  // Where neighbouring texels' fibres disagree sharply (a defect in a
+  // scattered pile, as under a spun tool), the interpolated T T^T is no longer
+  // rank one and its dominant axis swings across the triangle in one step,
+  // drawing a texel-stepped edge. How much of T T^T lies along T says how far
+  // the corners agree: 1 when they do, 1/2 for two fibres at right angles. Take
+  // that out of the order, so a defect dims smoothly instead of stepping.
+  // Only for the fibre part: a flat, agreed plate has no defined fibre axis
+  // at all, and its mirror must not dim for that.
+  float tCoh = clamp(2.0 * dot(T, vec3(dot(tc0, T), dot(tc1, T), dot(tc2, T))) - 1.0, 0.0, 1.0);
+  float ord = vOrder * mix(tCoh, 1.0, clamp(vBiax, 0.0, 1.0));
 
   // --- Everything that depends on the eye but not on any light -------------
   float cosTV = dot(T, V);
@@ -243,7 +253,7 @@ void main() {
   float aim = abs(cosTV);
   float fibreCover = 1.0 - pow(aim, uCoverPow);
   float plateCover = abs(dot(Pn, V));
-  float cover = clamp(mix(fibreCover, plateCover, vBiax) * uCoverage * vOrder, 0.0, 1.0);
+  float cover = clamp(mix(fibreCover, plateCover, vBiax) * uCoverage * ord, 0.0, 1.0);
 
   // Concentration modulates albedo, so bunching reads as a bright line.
   float cg = mix(1.0 - uConcStrength, 1.0 + uConcStrength, vConc);
@@ -258,7 +268,7 @@ void main() {
   vec3 rnd = normalize(h1 * 2.0 - 1.0 + vec3(1e-4));
   vec3 ringN = normalize(cross(T, rnd) + vec3(1e-5));
   vec3 gN = normalize(mix(ringN, Pn, vBiax));
-  gN = normalize(mix(rnd, gN, vOrder));
+  gN = normalize(mix(rnd, gN, ord));
   gN = normalize(gN + (h2 * 2.0 - 1.0) * uSparkleSpread);
   float present = step(h2.x, 0.35);
   // A glint is a round flake at a random spot in its cell, not the whole
@@ -303,7 +313,7 @@ void main() {
     float spec = mix(fibreSpec, plateSpec, vBiax);
 
     diffuse += Lc * max(dot(N, L), 0.0);
-    lit += sheenTint * Lc * spec * vOrder * cg * uSheenGain;
+    lit += sheenTint * Lc * spec * ord * cg * uSheenGain;
 
     // Glints.
     float glint = pow(abs(dot(gN, H)), 1.0 / (1.0 / 600.0 + 0.125 * a2));
@@ -316,7 +326,7 @@ void main() {
     // Where the field is too weak to align anything, the flakes stay random
     // and scatter into a dull isotropic glitter instead of a directional sheen.
     float ndh = max(dot(N, H), 0.0);
-    lit += sheenTint * Lc * pow(ndh, 30.0) * (1.0 - vOrder) * uGlitter;
+    lit += sheenTint * Lc * pow(ndh, 30.0) * (1.0 - ord) * uGlitter;
 
     // Clear top coat (GGX), roughened by the light's size the same way.
     float a = sqrt(ga * ga + 0.25 * a2);
@@ -351,7 +361,7 @@ void main() {
   if (dot(Rp, N) < 0.0) Rp = reflect(Rp, N);
   vec3 envP = mix(envAt(Rp), vec3(0.19, 0.24, 0.33), clamp(2.0 * plateSpread, 0.0, 1.0));
   vec3 envCol = mix(shiftTint(sinTV) * envF * sinTV, shiftTint(abs(dot(V, Pn))) * envP, vBiax);
-  col += envCol * uEnvRefl * vOrder * cg;
+  col += envCol * uEnvRefl * ord * cg;
 
   // A cheap sky term so the gloss has something to reflect at grazing angles.
   float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
