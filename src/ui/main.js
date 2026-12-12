@@ -2169,3 +2169,12 @@ window.__app = {
   camera,
   orbit,
 };
+
+// Offline support for the installed app. Production builds only: a service
+// worker caching the dev server would hide every edit behind a stale page.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
+      .catch((err) => console.warn('service worker not registered:', err));
+  });
+}
