@@ -99,6 +99,18 @@
   #presetNote { color: var(--dim); font-size: 11.5px; margin-top: 8px; }
   #polishNote { color: var(--dim); font-size: 11.5px; margin-top: 8px; }
   #status { color: var(--dim); font-size: 11px; margin-top: 6px; }
+
+  /* Phones: a 356px side panel would cover nearly the whole render, so the
+     panel goes under the view instead and scrolls on its own. */
+  @media (max-width: 760px) {
+    #app { flex-direction: column; }
+    #view { flex: none; height: 55vh; height: 55dvh; }
+    #side { width: 100%; flex: 1; min-height: 0; border-left: 0;
+      border-top: 1px solid var(--line); }
+    #about { max-width: calc(100% - 24px); }
+    /* Keyboard shortcuts mean nothing on a touch screen. */
+    #hint { display: none; }
+  }
 </style>
 </head>
 <body>
