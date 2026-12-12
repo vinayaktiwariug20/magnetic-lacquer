@@ -295,7 +295,10 @@ export const TECHNIQUES = {
         + 'Both particle shapes give the slit (switch it under Polish '
         + 'properties), but not the same background: near black with rods, a '
         + 'soft glow with a dark almond round the slit with flakes. Designed '
-        + 'in this sandbox and not yet checked against a real nail.',
+        + 'in this sandbox, then DONE ON REAL NAILS: the slit came out pointed '
+        + 'at both ends. The thumb showed something like the almond, the '
+        + 'pinky mostly darkness, and the slit spread a little as the coat '
+        + 'dried, which this model does not do.',
     build: () => ({
       nail: standardNail(),
       magnets: [

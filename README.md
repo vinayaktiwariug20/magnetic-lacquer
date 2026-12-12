@@ -826,9 +826,20 @@ models](media/dragon-eye-set.png)
 rods, bottom row flakes.*
 
 Both particle shapes agree on the slit and disagree on the background: near black
-for rods, a soft glow with a dark almond round the slit for flakes. It was
-designed here, not copied from a photograph, and **has not been checked on a real
-nail**. It needs the fast lacquer: on gel, rods leave a band across the nail.
+for rods, a soft glow with a dark almond round the slit for flakes. It needs the
+fast lacquer: on gel, rods leave a band across the nail.
+
+**It works on a real hand.** It was designed here first and then done on real
+nails, and the slit came out pointed at both ends. That is a report by eye, with
+no photograph or measurements yet:
+
+* **Thumb:** the background was not pure dark and looked almond-shaped, which is
+  what flakes predict and rods do not.
+* **Pinky:** mostly dark. Flakes do not explain that: run on a pinky-sized nail
+  (8.5 × 10 mm) they still give a glow and an almond.
+* **Drying:** the slit spread a little as the coat dried. With the tool gone
+  nothing in this model can move the pile, so it does not reproduce that. The
+  cause is open, and the lengths above are unchecked.
 
 The crosswise holds are authored 0.5 mm off centre and turned 4°. Dead centre and
 perfectly square, the field meets the middle of the line at exactly 90°, the
